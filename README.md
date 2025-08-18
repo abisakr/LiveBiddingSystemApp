@@ -147,4 +147,3 @@ This project provides APIs for **buyers, sellers, admins, and users**, enabling 
 
 ---
 
-Would you like me to also add **sample request/response JSON payloads** for each endpoint so your README doubles as API documentation (like Swagger-style)?
