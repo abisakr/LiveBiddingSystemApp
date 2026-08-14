@@ -1,7 +1,11 @@
 ﻿using Live_Bidding_System_App.Models.Seller;
 using Live_Bidding_System_App.Repositories.Seller;
 using Live_Bidding_System_App.Repositories.Seller.DTO;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Runtime.Intrinsics.X86;
+using System.Security.Claims;
 
 namespace Live_Bidding_System_App.Controllers
 {
@@ -15,6 +19,7 @@ namespace Live_Bidding_System_App.Controllers
         {
             _sellerRepository = sellerRepository;
         }
+
         [HttpPost("createItemCategory")]
         public async Task<IActionResult> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto)
         {
@@ -22,12 +27,12 @@ namespace Live_Bidding_System_App.Controllers
             {
                 var result = await _sellerRepository.CreateItemCategory(createItemCategoryDto);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
@@ -35,22 +40,41 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        // [Authorize(AuthenticationSchemes = "Bearer")]
+        [HttpPost("getAllItemCategory")]
+        public async Task<IActionResult> AllItemCategory(CreateItemCategoryDto createItemCategoryDto)
+        {
+            try
+            {
+                var result = await _sellerRepository.CreateItemCategory(createItemCategoryDto);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpPost("createAuctionItem")]
         public async Task<IActionResult> CreateAuctionItem([FromForm] CreateAuctionItemDto createAuctionItemDto, int categoryId)
         {
             try
             {
-                //var userId = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
-                string userId = "30c19a4a-6b00-4a93-b0e4-4aedc446409e";
-                var result = await _sellerRepository.CreateAuctionItem(createAuctionItemDto, userId, categoryId);
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                var result = await _sellerRepository.CreateUpdateAuctionItem(createAuctionItemDto, userId, categoryId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
@@ -58,41 +82,20 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        // [Authorize(AuthenticationSchemes = "Bearer")]
-        [HttpPut("editAuctionItem/{itemId}")]
-        public async Task<IActionResult> EditAuctionItem(int itemId, [FromForm] EditAuctionItemDto editAuctionItemDto)
-        {
-            try
-            {
-                var result = await _sellerRepository.EditAuctionItem(itemId, editAuctionItemDto);
-
-                if (result.IsSuccess)
-                {
-                    return Ok(result.Message); // Success case
-                }
-
-                return result.Message == "Item not found" ? NotFound(result.Message) : BadRequest(result.Message); // NotFound or Failure case
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
-            }
-        }
-
-        // [Authorize(AuthenticationSchemes = "Bearer")]
-        [HttpDelete("deleteAuctionItem/{itemId}")]
-        public async Task<IActionResult> DeleteAuctionItem(int itemId)
+        [Authorize(AuthenticationSchemes = "Bearer")]
+        [HttpDelete("deleteAuctionItem")]
+        public async Task<IActionResult> DeleteAuctionItem([FromQuery] int itemId)
         {
             try
             {
                 var result = await _sellerRepository.DeleteAuctionItem(itemId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result);
                 }
 
-                return result.Message == "Item not found" ? NotFound(result.Message) : BadRequest(result.Message); // NotFound or Failure case
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
@@ -107,19 +110,37 @@ namespace Live_Bidding_System_App.Controllers
             {
                 var result = await _sellerRepository.GetAllAuctionItems(status);
 
-                if (result.IsSuccess && result.Data != null && result.Data.Any())
+                if (result.Success)
                 {
-                    return Ok(result.Data); // Success case
+                    return Ok(result);
                 }
 
-                return NotFound(result.Message); // NotFound case
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
+        [HttpGet("getAllAuctionCategories")]
+        public async Task<IActionResult> GetAllAuctionCategories()
+        {
+            try
+            {
+                var result = await _sellerRepository.GetAllItemCategories();
 
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
+            }
+        }
         [HttpGet("getAuctionItemById/{itemId}")]
         public async Task<IActionResult> GetAuctionItemById(int itemId)
         {
@@ -127,12 +148,35 @@ namespace Live_Bidding_System_App.Controllers
             {
                 var result = await _sellerRepository.GetAuctionItemById(itemId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Data); // Success case
+                    return Ok(result);
                 }
 
-                return result.Message == "Item not found" ? NotFound(result.Message) : BadRequest(result.Message); // NotFound or Failure case
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Seller")]
+        [HttpGet("getmyAuctionItems")]
+        public async Task<IActionResult> GetMyAuctionItems()
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                var result = await _sellerRepository.GetMyAuctionItems(userId);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
             }
             catch (Exception ex)
             {

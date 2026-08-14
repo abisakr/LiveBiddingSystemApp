@@ -6,8 +6,9 @@ namespace Live_Bidding_System_App.Models.Seller
     {
         [Key]
         public int Id { get; set; }
+
         public string Name { get; set; }
-        public byte[] Photo { get; set; }  // Item image stored as byte array
+        public string Photo { get; set; }
         public string Description { get; set; }
         public AuctionItemStatus Status { get; set; } = AuctionItemStatus.Pending;
         public string UserId { get; set; }

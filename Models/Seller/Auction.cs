@@ -16,14 +16,10 @@ namespace Live_Bidding_System_App.Models.Seller
 
         public int AuctionItemId { get; set; }
         public AuctionItem AuctionItem { get; set; }
-
-        // Navigation properties
         public ICollection<Bid> Bids { get; set; }
         public ChatRoom ChatRoom { get; set; }
 
         public ICollection<PaymentHistory> PaymentHistories { get; set; }
 
-        // Optional: Property to track the highest bid for better performance
-        //  public decimal HighestBidAmount { get; set; }
     }
 }

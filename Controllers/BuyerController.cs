@@ -1,5 +1,7 @@
 ﻿using Live_Bidding_System_App.Repositories.Buyer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Live_Bidding_System_App.Controllers
 {
@@ -14,13 +16,13 @@ namespace Live_Bidding_System_App.Controllers
             _buyerRepository = buyerRepository;
         }
 
-        // [Authorize(AuthenticationSchemes = "Bearer")]
+         [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpPost("placeBid/{auctionId}")]
         public async Task<IActionResult> PlaceBid(decimal amount, int auctionId)
         {
             try
             {
-                string userId = "30c19a4a-6b00-4a93-b0e4-4aedc446409e";
+                string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _buyerRepository.PlaceBid(amount, auctionId, userId);
 
                 if (result.IsSuccess)
@@ -35,20 +37,22 @@ namespace Live_Bidding_System_App.Controllers
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
+
+        [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpPost("GetMyBidsByUserId/{userId}")]
         public async Task<IActionResult> GetMyBidsByUserId()
         {
             try
             {
-                string userId = "30c19a4a-6b00-4a93-b0e4-4aedc446409e";
+                string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _buyerRepository.GetMyBidsByUserId(userId);
 
                 if (result.IsSuccess)
                 {
-                    return Ok(new { result.Message, result.Data }); // Success case
+                    return Ok(new { result.Message, result.Data });
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result.Message); 
             }
             catch (Exception ex)
             {
@@ -65,10 +69,10 @@ namespace Live_Bidding_System_App.Controllers
 
                 if (result.IsSuccess)
                 {
-                    return Ok(new { result.Message, result.Data }); // Success case
+                    return Ok(new { result.Message, result.Data });
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result.Message);
             }
             catch (Exception ex)
             {
@@ -76,13 +80,15 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        //get my placed auctions by user id
-        [HttpGet("getAuctionsByUserId/{userId}")]
+      
+
+        [Authorize(AuthenticationSchemes = "Bearer")]
+        [HttpGet("myAuctionBids")]
         public async Task<IActionResult> GetAuctionsByUserId()
         {
             try
             {
-                string userId = "30c19a4a-6b00-4a93-b0e4-4aedc446409e";
+                string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _buyerRepository.GetAuctionsByUserId(userId);
                 if (result.IsSuccess)
                 {
@@ -104,7 +110,7 @@ namespace Live_Bidding_System_App.Controllers
                 var result = await _buyerRepository.GetAuctionsByCategory(category);
                 if (result.IsSuccess)
                 {
-                    return Ok(new { result.Message, result.Data }); // Success case
+                    return Ok(new { result.Message, result.Data });
                 }
                 return BadRequest(result.Message);
             }

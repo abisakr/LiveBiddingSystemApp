@@ -25,10 +25,10 @@ namespace Live_Bidding_System_App.Controllers
 
                 if (result.IsSuccess)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result.Message); 
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result.Message); 
             }
             catch (Exception ex)
             {

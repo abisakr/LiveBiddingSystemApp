@@ -1,4 +1,6 @@
+using HamroShoppingApp.Helper;
 using Hangfire;
+using Hangfire.PostgreSql;
 using Hangfire.SqlServer;
 using Live_Bidding_System_App.DataContext;
 using Live_Bidding_System_App.Helper;
@@ -17,7 +19,6 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configure Identity options
 builder.Services.Configure<IdentityOptions>(options =>
 {
     options.Password.RequireDigit = false;
@@ -28,7 +29,7 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.Password.RequiredUniqueChars = 0;
 });
 
-// Configure JWT authentication
+// For JWT authentication
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -44,7 +45,7 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"])),
         ValidateIssuer = true,
         ValidateAudience = true,
-        ValidateLifetime = true, // Ensure the token's lifetime is validated
+        ValidateLifetime = true,
         ValidateIssuerSigningKey = true
     };
 })
@@ -56,57 +57,62 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// Register services for dependency injection
 builder.Services.AddScoped<TokenGenerator>();
 builder.Services.AddScoped<CreateBid>();
 builder.Services.AddScoped<ApprovalNotification>();
+builder.Services.AddScoped<UploadImageHelper>();
 builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
 builder.Services.AddScoped<ISellerRepository, SellerRepository>();
 builder.Services.AddScoped<IAdminRepository, AdminRepository>();
 builder.Services.AddScoped<IBuyerRepository, BuyerRepository>();
 builder.Services.AddScoped<IChattingRepository, ChattingRepository>();
 
-// Configure Hangfire services
+//builder.Services.AddHangfire(config =>
+//{
+//    config.SetDataCompatibilityLevel(CompatibilityLevel.Version_170)
+//          .UseSimpleAssemblyNameTypeSerializer()
+//          .UseRecommendedSerializerSettings()
+//          .UsePostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection"), new SqlServerStorageOptions
+//          {
+//              CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+//              SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+//              QueuePollInterval = TimeSpan.Zero,
+//              UseRecommendedIsolationLevel = true,
+//              DisableGlobalLocks = true
+//          });
+//});
 builder.Services.AddHangfire(config =>
 {
     config.SetDataCompatibilityLevel(CompatibilityLevel.Version_170)
           .UseSimpleAssemblyNameTypeSerializer()
           .UseRecommendedSerializerSettings()
-          .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"), new SqlServerStorageOptions
-          {
-              CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
-              SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-              QueuePollInterval = TimeSpan.Zero,
-              UseRecommendedIsolationLevel = true,
-              DisableGlobalLocks = true
-          });
+          .UsePostgreSqlStorage(
+              builder.Configuration.GetConnectionString("DefaultConnection"));
 });
-
-// Add Hangfire server
 builder.Services.AddHangfireServer();
 
-// Configure the database context
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+//builder.Services.AddDbContext<ApplicationDbContext>(options =>
+//    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Configure Identity with Entity Framework stores
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
+
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
        .AddEntityFrameworkStores<ApplicationDbContext>()
        .AddDefaultTokenProviders();
 
-// Add CORS policy
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowSpecificOrigin", builder =>
     {
-        builder.WithOrigins("http://localhost:3000") // Specify the allowed origin
+        builder.WithOrigins("http://localhost:3000", "http://localhost:5173")
                .AllowAnyMethod()
                .AllowAnyHeader()
-               .AllowCredentials(); // Allow credentials
+               .AllowCredentials();
     });
 });
 
-// Add controllers and Swagger
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
@@ -114,14 +120,12 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Seed roles during application startup
 using (var scope = app.Services.CreateScope())
 {
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     await SeedRoles(roleManager);
 }
 
-// Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -135,10 +139,8 @@ app.UseCors("AllowSpecificOrigin");
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Add Hangfire dashboard for monitoring (optional)
 app.UseHangfireDashboard();
 
-// Use endpoints for controllers and SignalR
 app.UseEndpoints(endpoints =>
 {
     endpoints.MapControllers();
@@ -151,18 +153,15 @@ RecurringJob.AddOrUpdate<CreateBid>(
     Cron.Hourly);
 app.Run();
 
-// Method to seed roles
 async Task SeedRoles(RoleManager<IdentityRole> roleManager)
 {
     string[] roleNames = { "Buyer", "Seller" };
 
     foreach (var roleName in roleNames)
     {
-        // Check if the role exists
         var roleExists = await roleManager.RoleExistsAsync(roleName);
         if (!roleExists)
         {
-            // Create the role if it doesn't exist
             await roleManager.CreateAsync(new IdentityRole(roleName));
         }
     }

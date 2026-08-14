@@ -28,29 +28,24 @@ namespace Live_Bidding_System_App.Helper
                 SecurityAlgorithms.HmacSha512Signature
             );
 
-            // Retrieve the user by Id and get their roles
-            var user = await _userManager.FindByIdAsync(Id);  // Use UserManager to get the user
-            var roles = await _userManager.GetRolesAsync(user);  // Get the roles for the user
+            var user = await _userManager.FindByIdAsync(Id);
+            var roles = await _userManager.GetRolesAsync(user);
 
-            // Create the list of claims
             var claims = new List<Claim>
     {
         new Claim(ClaimTypes.NameIdentifier, Id),
         new Claim(ClaimTypes.Name, user.FullName)
     };
 
-            // Add roles as claims
             foreach (var role in roles)
             {
                 claims.Add(new Claim(ClaimTypes.Role, role));
             }
 
-            // Create the ClaimsIdentity
             var subject = new ClaimsIdentity(claims);
 
             var expires = DateTime.UtcNow.AddHours(3);
 
-            // Create the token descriptor
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = subject,
@@ -60,14 +55,11 @@ namespace Live_Bidding_System_App.Helper
                 SigningCredentials = signingCredentials
             };
 
-            // Generate and return the token
             var tokenHandler = new JwtSecurityTokenHandler();
             var token = tokenHandler.CreateToken(tokenDescriptor);
             var jwtToken = tokenHandler.WriteToken(token);
 
             return jwtToken;
         }
-
-
     }
 }
