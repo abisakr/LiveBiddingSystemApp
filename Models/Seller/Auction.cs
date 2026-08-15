@@ -13,6 +13,7 @@ namespace Live_Bidding_System_App.Models.Seller
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
         public bool IsClosed { get; set; }
+        public decimal StartingBid { get; set; }
 
         public int AuctionItemId { get; set; }
         public AuctionItem AuctionItem { get; set; }

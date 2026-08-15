@@ -1,4 +1,5 @@
-﻿using Live_Bidding_System_App.Models.Seller;
+﻿using Live_Bidding_System_App.Helper;
+using Live_Bidding_System_App.Models.Seller;
 using Live_Bidding_System_App.Repositories.Seller;
 using Live_Bidding_System_App.Repositories.Seller.DTO;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -122,6 +123,7 @@ namespace Live_Bidding_System_App.Controllers
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
+
         [HttpGet("getAllAuctionCategories")]
         public async Task<IActionResult> GetAllAuctionCategories()
         {
@@ -141,6 +143,7 @@ namespace Live_Bidding_System_App.Controllers
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
+
         [HttpGet("getAuctionItemById/{itemId}")]
         public async Task<IActionResult> GetAuctionItemById(int itemId)
         {
@@ -181,6 +184,157 @@ namespace Live_Bidding_System_App.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer", Roles = "Seller")]
+        [HttpPost("createEditAuction")]
+        public async Task<IActionResult> CreateEditAuction(
+     [FromBody] CreateAuctionDto createAuctionDto)
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "User not found"
+                    });
+                }
+
+                var result = await _sellerRepository.CreateUpdateAuction(
+                    createAuctionDto,
+                    userId
+                );
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                });
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer", Roles = "Seller")]
+        [HttpGet("getMyAuctions")]
+        public async Task<IActionResult> GetMyAuctions()
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "User not found"
+                    });
+                }
+
+                var result =
+                    await _sellerRepository.GetAllAuctionsByUserId(userId);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = ex.Message
+                });
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer", Roles = "Seller")]
+        [HttpGet("getAuctionById/{id}")]
+        public async Task<IActionResult> GetAuctionById(int id)
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "User not found"
+                    });
+                }
+
+                var result =
+                    await _sellerRepository.GetAuctionById(id, userId);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return NotFound(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = ex.Message
+                });
+            }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer", Roles = "Seller")]
+        [HttpDelete("deleteAuction/{id}")]
+        public async Task<IActionResult> DeleteAuction(int id)
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "User not found"
+                    });
+                }
+
+                var result =
+                    await _sellerRepository.DeleteAuction(id, userId);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = ex.Message
+                });
             }
         }
     }

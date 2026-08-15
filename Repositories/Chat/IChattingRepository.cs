@@ -5,8 +5,8 @@ namespace Live_Bidding_System_App.Repositories.Chat
 {
     public interface IChattingRepository
     {
-        public Task<OperationResult<string>> CreateChat(CreatechatDto createchatDto, int auctionId, string userId);
-        public Task<OperationResult<IEnumerable<ViewChatsDto>>> GetAllChatsByRoomId(int roomId);
+        public Task<ResponseModel<string>> CreateChat(CreatechatDto createchatDto, int auctionId, string userId);
+        public Task<ResponseModel<IEnumerable<ViewChatsDto>>> GetAllChatsByRoomId(int roomId);
 
     }
 }

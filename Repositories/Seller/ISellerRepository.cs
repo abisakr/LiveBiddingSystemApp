@@ -2,6 +2,7 @@
 using Live_Bidding_System_App.Models.Seller;
 using Live_Bidding_System_App.Repositories.Buyer.DTO;
 using Live_Bidding_System_App.Repositories.Seller.DTO;
+using static Live_Bidding_System_App.Repositories.Seller.SellerRepository;
 
 namespace Live_Bidding_System_App.Repositories.Seller
 {
@@ -18,7 +19,22 @@ namespace Live_Bidding_System_App.Repositories.Seller
         public Task<ResponseModel<ViewAuctionItemDto>> GetAuctionItemById(int itemId);
 
         public Task<ResponseModel<List<ViewAuctionItemDto>>> GetMyAuctionItems(string userId);
+
         public Task<ResponseModel<List<ItemCategoryDto>>> GetAllItemCategories();
 
+        Task<ResponseModel<string>> CreateUpdateAuction(
+    CreateAuctionDto createAuctionDto,
+    string userId);
+
+        Task<ResponseModel<string>> DeleteAuction(
+            int id,
+            string userId);
+
+        Task<ResponseModel<List<AuctionListDto>>> GetAllAuctionsByUserId(
+            string userId);
+
+        Task<ResponseModel<ViewAuctionDto>> GetAuctionById(
+            int auctionId,
+            string userId);
     }
 }

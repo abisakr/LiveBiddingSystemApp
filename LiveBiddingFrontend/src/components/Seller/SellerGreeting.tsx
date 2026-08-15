@@ -25,7 +25,7 @@ export default function DashboardGreeting({ doctorName }: GreetingProps) {
         <div>
           <h1 className="text-4xl font-bold mb-2">{greeting}, {doctorName}! 👋</h1>
           <p className="text-blue-100 text-lg">
-            Welcome back to your medical practice dashboard
+            Welcome back to your seller dashboard
           </p>
           <p className="text-blue-100 text-sm mt-2">
             {new Date().toLocaleDateString("en-US", {

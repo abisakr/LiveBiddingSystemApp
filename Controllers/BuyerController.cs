@@ -16,21 +16,27 @@ namespace Live_Bidding_System_App.Controllers
             _buyerRepository = buyerRepository;
         }
 
-         [Authorize(AuthenticationSchemes = "Bearer")]
-        [HttpPost("placeBid/{auctionId}")]
-        public async Task<IActionResult> PlaceBid(decimal amount, int auctionId)
+        public class PlaceBidDto
+        {
+            public int AuctionId { get; set; }
+            public decimal Amount { get; set; }
+        }
+
+        [Authorize(AuthenticationSchemes = "Bearer")]
+        [HttpPost("placeBid")]
+        public async Task<IActionResult> PlaceBid([FromQuery] PlaceBidDto placeBidDto)
         {
             try
             {
                 string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                var result = await _buyerRepository.PlaceBid(amount, auctionId, userId);
+                var result = await _buyerRepository.PlaceBid(placeBidDto.Amount, placeBidDto.AuctionId, userId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
@@ -47,12 +53,12 @@ namespace Live_Bidding_System_App.Controllers
                 string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _buyerRepository.GetMyBidsByUserId(userId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(new { result.Message, result.Data });
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message); 
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
@@ -60,27 +66,28 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
+        [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpGet("getAllAuctions")]
         public async Task<IActionResult> GetAllAuctions()
         {
             try
             {
-                var result = await _buyerRepository.GetAllAuctions();
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-                if (result.IsSuccess)
+                var result = await _buyerRepository.GetAllAuctions(userId);
+
+                if (result.Success)
                 {
-                    return Ok(new { result.Message, result.Data });
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message);
+                return BadRequest(result);
             }
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
-
-      
 
         [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpGet("myAuctionBids")]
@@ -90,37 +97,34 @@ namespace Live_Bidding_System_App.Controllers
             {
                 string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _buyerRepository.GetAuctionsByUserId(userId);
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(new { result.Message, result.Data }); // Success case
+                    return Ok(result);
                 }
-                return BadRequest(result.Message);
+                return BadRequest(result);
             }
-
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
+
         [HttpGet("getAuctionsByCategory/{category}")]
         public async Task<IActionResult> GetAuctionsByCategory(string category)
         {
             try
             {
                 var result = await _buyerRepository.GetAuctionsByCategory(category);
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(new { result.Message, result.Data });
+                    return Ok(result);
                 }
-                return BadRequest(result.Message);
+                return BadRequest(result);
             }
-
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
             }
         }
     }
-
 }
-

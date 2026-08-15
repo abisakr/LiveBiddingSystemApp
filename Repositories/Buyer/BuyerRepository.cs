@@ -4,6 +4,7 @@ using Live_Bidding_System_App.Models;
 using Live_Bidding_System_App.Models.Buyer;
 using Live_Bidding_System_App.Repositories.Buyer.DTO;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace Live_Bidding_System_App.Repositories.Buyer
 {
@@ -18,29 +19,64 @@ namespace Live_Bidding_System_App.Repositories.Buyer
             _approvalNotification = approvalNotification;
         }
 
-        public async Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAllAuctions()
+        public async Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAllAuctions(string userId)
         {
             try
             {
-                var auctions = _dbContext.AuctionsTbl.Include(i => i.AuctionItem).ThenInclude(i => i.AuctionItemCategory).Where(i => i.IsClosed == false);
-                var auctionsDto = await auctions.Select(auctions => new ViewAuctionsDto
-                {
-                    Title = auctions.Title,
-                    Description = auctions.Description,
-                    Photo = auctions.AuctionItem.Photo,
-                    Category = auctions.AuctionItem.AuctionItemCategory.CategoryName,
-                    StartDate = auctions.StartDate,
-                    EndDate = auctions.EndDate
-                }).ToListAsync();
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.SuccessResult("Auctions retrieved successfully", auctionsDto);
 
+                var auctionsDto = await _dbContext.AuctionsTbl
+                    .Where(a => !a.IsClosed)
+                    .Select(a => new ViewAuctionsDto
+                    {
+                        AuctionId = a.Id,
+                        Title = a.Title,
+                        Description = a.Description,
+
+                        Photo = a.AuctionItem.Photo,
+                        Category = a.AuctionItem.AuctionItemCategory.CategoryName,
+
+                        StartDate = a.StartDate,
+                        EndDate = a.EndDate,
+                        StartingBid = a.StartingBid,
+
+                        HighestBid = a.Bids
+                            .Select(b => (decimal?)b.Amount)
+                            .Max() ?? 0,
+
+                        MyBid = a.Bids
+                            .Where(b => b.UserId == userId)
+                            .Select(b => (decimal?)b.Amount)
+                            .Max() ?? 0,
+
+                        TotalParticipients = a.Bids
+                            .Select(b => b.UserId)
+                            .Distinct()
+                            .Count(),
+
+                        IsParticipant = a.Bids
+                            .Any(b => b.UserId == userId)
+                    })
+                    .ToListAsync();
+
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>>
+                {
+                    Success = true,
+                    Message = "Auctions retrieved successfully",
+                    Data = auctionsDto
+                };
             }
             catch (Exception ex)
             {
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}",
+                    Data = null
+                };
             }
         }
-        public async Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAuctionsByUserId(string userId)
+
+        public async Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAuctionsByUserId(string userId)
         {
             try
             {
@@ -54,15 +90,15 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                     StartDate = auctions.StartDate,
                     EndDate = auctions.EndDate
                 }).ToListAsync();
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.SuccessResult("Auctions retrieved successfully", auctionsDto);
-
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>> { Success = true, Message = "Auctions retrieved successfully", Data = auctionsDto };
             }
             catch (Exception ex)
             {
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>> { Success = false, Message = $"An error occurred: {ex.Message}", Data = null };
             }
         }
-        public async Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAuctionsByCategory(string category)
+
+        public async Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAuctionsByCategory(string category)
         {
             try
             {
@@ -76,24 +112,41 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                     StartDate = auctions.StartDate,
                     EndDate = auctions.EndDate
                 }).ToListAsync();
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.SuccessResult("Auctions retrieved successfully", auctionsDto);
-
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>> { Success = true, Message = "Auctions retrieved successfully", Data = auctionsDto };
             }
             catch (Exception ex)
             {
-                return OperationResult<IEnumerable<ViewAuctionsDto>>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<IEnumerable<ViewAuctionsDto>> { Success = false, Message = $"An error occurred: {ex.Message}", Data = null };
             }
         }
-        public async Task<OperationResult<string>> PlaceBid(decimal amount, int auctionId, string userId)
+
+        public async Task<ResponseModel<string>> PlaceBid(
+     decimal amount,
+     int auctionId,
+     string userId)
         {
             try
             {
-                var auction = await _dbContext.AuctionsTbl.FindAsync(auctionId);
+                var auction = await _dbContext.AuctionsTbl
+                    .FindAsync(auctionId);
+
                 if (auction == null)
-                    return OperationResult<string>.FailureResult("Auction not found");
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction not found"
+                    };
+                }
 
                 if (auction.IsClosed)
-                    return OperationResult<string>.FailureResult("Auction is closed");
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction is closed"
+                    };
+                }
 
                 var highestBid = await _dbContext.BidsTbl
                     .Where(b => b.AuctionId == auctionId)
@@ -101,44 +154,41 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                     .FirstOrDefaultAsync();
 
                 if (highestBid != null && amount <= highestBid.Amount)
-                    return OperationResult<string>.FailureResult("Bid amount must be greater than the current highest bid.");
-
-                var bidResult = await UpdateOrAddBid(amount, auctionId, userId);
-
-                if (!bidResult.IsSuccess)
-                    return bidResult;
-
-                // Add the user to the chat room
-                var chatRoom = await _dbContext.ChatRoomsTbl
-                    .FirstOrDefaultAsync(cr => cr.AuctionId == auctionId);
-
-                if (chatRoom != null)
                 {
-                    var user = await _dbContext.Users.FindAsync(userId);
-                    if (user != null)
+                    return new ResponseModel<string>
                     {
-                        if (chatRoom.Participants == null)
-                        {
-                            chatRoom.Participants = new List<ApplicationUser>();
-                        }
-
-                        if (!chatRoom.Participants.Contains(user))
-                        {
-                            chatRoom.Participants.Add(user);
-                            _dbContext.ChatRoomsTbl.Update(chatRoom);
-                            await _dbContext.SaveChangesAsync();
-                        }
-                    }
+                        Success = false,
+                        Message = "Bid amount must be greater than the current highest bid."
+                    };
                 }
 
-                return OperationResult<string>.SuccessResult("Bid placed or updated successfully");
+                var bidResult = await UpdateOrAddBid(
+                    amount,
+                    auctionId,
+                    userId
+                );
+
+                if (!bidResult.Success)
+                {
+                    return bidResult;
+                }
+
+                return new ResponseModel<string>
+                {
+                    Success = true,
+                    Message = "Bid placed or updated successfully"
+                };
             }
             catch (Exception ex)
             {
-                return OperationResult<string>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                };
             }
         }
-        public async Task<OperationResult<IEnumerable<ViewBidsDto>>> GetMyBidsByUserId(string userId)
+        public async Task<ResponseModel<IEnumerable<ViewBidsDto>>> GetMyBidsByUserId(string userId)
         {
             try
             {
@@ -153,30 +203,27 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                     StartDate = auctions.Auction.StartDate,
                     EndDate = auctions.Auction.EndDate
                 }).ToListAsync();
-                return OperationResult<IEnumerable<ViewBidsDto>>.SuccessResult("Bids retrieved successfully", auctionsDto);
-
+                return new ResponseModel<IEnumerable<ViewBidsDto>> { Success = true, Message = "Bids retrieved successfully", Data = auctionsDto };
             }
             catch (Exception ex)
             {
-                return OperationResult<IEnumerable<ViewBidsDto>>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<IEnumerable<ViewBidsDto>> { Success = false, Message = $"An error occurred: {ex.Message}", Data = null };
             }
         }
 
-        private async Task<OperationResult<string>> UpdateOrAddBid(decimal amount, int auctionId, string userId)
+        private async Task<ResponseModel<string>> UpdateOrAddBid(decimal amount, int auctionId, string userId)
         {
             var existingBid = await _dbContext.BidsTbl
                 .FirstOrDefaultAsync(b => b.AuctionId == auctionId && b.UserId == userId);
 
             if (existingBid != null)
             {
-                // Update existing bid
                 existingBid.Amount = amount;
                 existingBid.BidTime = DateTime.UtcNow;
                 _dbContext.BidsTbl.Update(existingBid);
             }
             else
             {
-                // Place new bid
                 var bid = new Bid
                 {
                     Amount = amount,
@@ -188,17 +235,15 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                 await _dbContext.BidsTbl.AddAsync(bid);
             }
 
-            // Attempt to save changes
             try
             {
                 await _dbContext.SaveChangesAsync();
-                return OperationResult<string>.SuccessResult("Bid processed successfully");
+                return new ResponseModel<string> { Success = true, Message = "Bid processed successfully" };
             }
             catch (DbUpdateConcurrencyException ex)
             {
-                return OperationResult<string>.FailureResult($"A concurrency error occurred: {ex.Message}");
+                return new ResponseModel<string> { Success = false, Message = $"A concurrency error occurred: {ex.Message}" };
             }
         }
     }
 }
-

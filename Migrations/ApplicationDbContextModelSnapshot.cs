@@ -22,21 +22,6 @@ namespace Live_Bidding_System_App.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("ApplicationUserChatRoom", b =>
-                {
-                    b.Property<int>("ChatRoomsId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ParticipantsId")
-                        .HasColumnType("text");
-
-                    b.HasKey("ChatRoomsId", "ParticipantsId");
-
-                    b.HasIndex("ParticipantsId");
-
-                    b.ToTable("ApplicationUserChatRoom");
-                });
-
             modelBuilder.Entity("Live_Bidding_System_App.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -128,12 +113,6 @@ namespace Live_Bidding_System_App.Migrations
                     b.Property<DateTime>("BidTime")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("bytea");
-
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -186,10 +165,15 @@ namespace Live_Bidding_System_App.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApplicationUserId")
+                        .HasColumnType("text");
+
                     b.Property<int>("AuctionId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApplicationUserId");
 
                     b.HasIndex("AuctionId")
                         .IsUnique();
@@ -253,6 +237,9 @@ namespace Live_Bidding_System_App.Migrations
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("StartingBid")
+                        .HasColumnType("numeric");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -453,21 +440,6 @@ namespace Live_Bidding_System_App.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("ApplicationUserChatRoom", b =>
-                {
-                    b.HasOne("Live_Bidding_System_App.Models.Chats.ChatRoom", null)
-                        .WithMany()
-                        .HasForeignKey("ChatRoomsId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Live_Bidding_System_App.Models.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("ParticipantsId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Live_Bidding_System_App.Models.Buyer.Bid", b =>
                 {
                     b.HasOne("Live_Bidding_System_App.Models.Seller.Auction", "Auction")
@@ -508,6 +480,10 @@ namespace Live_Bidding_System_App.Migrations
 
             modelBuilder.Entity("Live_Bidding_System_App.Models.Chats.ChatRoom", b =>
                 {
+                    b.HasOne("Live_Bidding_System_App.Models.ApplicationUser", null)
+                        .WithMany("ChatRooms")
+                        .HasForeignKey("ApplicationUserId");
+
                     b.HasOne("Live_Bidding_System_App.Models.Seller.Auction", "Auction")
                         .WithOne("ChatRoom")
                         .HasForeignKey("Live_Bidding_System_App.Models.Chats.ChatRoom", "AuctionId")
@@ -622,6 +598,8 @@ namespace Live_Bidding_System_App.Migrations
                     b.Navigation("AuctionItems");
 
                     b.Navigation("Bids");
+
+                    b.Navigation("ChatRooms");
 
                     b.Navigation("PaymentHistories");
                 });

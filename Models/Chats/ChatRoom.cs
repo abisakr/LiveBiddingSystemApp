@@ -12,6 +12,5 @@ namespace Live_Bidding_System_App.Models.Chats
 
         public ICollection<ChatMessage> Messages { get; set; }
 
-        public ICollection<ApplicationUser> Participants { get; set; }
     }
 }

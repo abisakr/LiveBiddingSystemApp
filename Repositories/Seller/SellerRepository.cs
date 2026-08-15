@@ -1,6 +1,7 @@
 ﻿using HamroShoppingApp.Helper;
 using Live_Bidding_System_App.DataContext;
 using Live_Bidding_System_App.Helper;
+using Live_Bidding_System_App.Models.Chats;
 using Live_Bidding_System_App.Models.Seller;
 using Live_Bidding_System_App.Repositories.Admin.DTO;
 using Live_Bidding_System_App.Repositories.Buyer.DTO;
@@ -26,14 +27,12 @@ namespace Live_Bidding_System_App.Repositories.Seller
         {
             try
             {
-
-
                 var exists = await _dbContext.AuctionItemCategoryTbl
                .AnyAsync(x => x.CategoryName != null &&
                    x.CategoryName.ToLower() == createItemCategoryDto.CategoryName.ToLower());
                 if (exists)
                 {
-                    return new ResponseModel<string> { Success = false,Message = "Category already exists" };
+                    return new ResponseModel<string> { Success = false, Message = "Category already exists" };
                 }
 
                 var auctionItemCategory = new AuctionItemCategory
@@ -55,7 +54,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
                 return new ResponseModel<string> { Success = false, Message = $"An error occurred: {ex.Message}" };
             }
         }
-
 
         public async Task<ResponseModel<string>> DeleteItemCategory(int id)
         {
@@ -101,6 +99,7 @@ namespace Live_Bidding_System_App.Repositories.Seller
                 };
             }
         }
+
         public async Task<ResponseModel<List<ItemCategoryDto>>> GetAllItemCategories()
         {
             try
@@ -140,7 +139,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
                 };
             }
         }
-     
 
         public async Task<ResponseModel<string>> CreateUpdateAuctionItem(CreateAuctionItemDto createAuctionItemDto, string userId, int categoryId)
         {
@@ -356,6 +354,346 @@ namespace Live_Bidding_System_App.Repositories.Seller
                 {
                     Success = false,
                     Message = $"An error occurred: {ex.Message}"
+                };
+            }
+        }
+
+        public async Task<ResponseModel<string>> CreateUpdateAuction(
+        CreateAuctionDto dto,
+        string userId)
+        {
+            try
+            {
+                // CREATE AUCTION
+                if (dto.Id == null || dto.Id == 0)
+                {
+                    var auction = new Auction
+                    {
+                        Title = dto.Title,
+                        Description = dto.Description,
+
+                        StartDate = dto.StartDate.ToUniversalTime(),
+                        EndDate = dto.EndDate.ToUniversalTime(),
+
+                        StartingBid = dto.StartingBid,
+
+                        IsClosed = false,
+                        AuctionItemId = dto.AuctionItemId
+                    };
+
+                    await _dbContext.AuctionsTbl.AddAsync(auction);
+
+                    // First save auction so that auction.Id is generated
+                    var result = await _dbContext.SaveChangesAsync();
+
+                    if (result <= 0)
+                    {
+                        return new ResponseModel<string>
+                        {
+                            Success = false,
+                            Message = "Failed to create auction"
+                        };
+                    }
+
+                    // Create chat room for this auction
+                    var chatRoom = new ChatRoom
+                    {
+                        AuctionId = auction.Id
+                    };
+
+                    await _dbContext.ChatRoomsTbl.AddAsync(chatRoom);
+
+                    var chatResult = await _dbContext.SaveChangesAsync();
+
+                    if (chatResult <= 0)
+                    {
+                        return new ResponseModel<string>
+                        {
+                            Success = false,
+                            Message = "Auction created, but failed to create chat room"
+                        };
+                    }
+
+                    return new ResponseModel<string>
+                    {
+                        Success = true,
+                        Message = "Auction and chat room created successfully"
+                    };
+                }
+
+                // UPDATE AUCTION
+                var existingAuction = await _dbContext.AuctionsTbl
+                    .Include(x => x.AuctionItem)
+                    .FirstOrDefaultAsync(x => x.Id == dto.Id);
+
+                if (existingAuction == null)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction not found"
+                    };
+                }
+
+                if (existingAuction.AuctionItem.UserId != userId)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "You are not authorized to edit this auction"
+                    };
+                }
+
+                existingAuction.Title = dto.Title;
+                existingAuction.Description = dto.Description;
+
+                existingAuction.StartDate =
+                    dto.StartDate.ToUniversalTime();
+
+                existingAuction.EndDate =
+                    dto.EndDate.ToUniversalTime();
+
+                existingAuction.StartingBid = dto.StartingBid;
+
+                existingAuction.IsClosed = dto.IsClosed;
+                existingAuction.AuctionItemId = dto.AuctionItemId;
+
+                _dbContext.AuctionsTbl.Update(existingAuction);
+
+                var updateResult = await _dbContext.SaveChangesAsync();
+
+                return new ResponseModel<string>
+                {
+                    Success = updateResult > 0,
+                    Message = updateResult > 0
+                        ? "Auction updated successfully"
+                        : "Failed to update auction"
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = ex.Message
+                };
+            }
+        }
+        public async Task<ResponseModel<string>> DeleteAuction(
+    int id,
+    string userId)
+        {
+            try
+            {
+                var auction = await _dbContext.AuctionsTbl
+                    .Include(x => x.AuctionItem)
+                    .FirstOrDefaultAsync(x => x.Id == id);
+
+                if (auction == null)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction not found"
+                    };
+                }
+
+                if (auction.AuctionItem.UserId != userId)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "You are not authorized to delete this auction"
+                    };
+                }
+
+                if (auction.IsClosed)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Closed auction cannot be deleted"
+                    };
+                }
+
+                _dbContext.AuctionsTbl.Remove(auction);
+
+                var result = await _dbContext.SaveChangesAsync();
+
+                if (result > 0)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = true,
+                        Message = "Auction deleted successfully"
+                    };
+                }
+
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = "Failed to delete auction"
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = ex.Message
+                };
+            }
+        }
+
+        public async Task<ResponseModel<List<AuctionListDto>>> GetAllAuctionsByUserId(
+        string userId)
+        {
+            try
+            {
+                var auctions = await _dbContext.AuctionsTbl
+                    .Where(x => x.AuctionItem.UserId == userId)
+                    .Select(x => new AuctionListDto
+                    {
+                        Id = x.Id,
+                        Title = x.Title,
+                        Description = x.Description,
+                        StartDate = x.StartDate,
+                        EndDate = x.EndDate,
+                        IsClosed = x.IsClosed,
+                        AuctionItemId = x.AuctionItemId,
+                        AuctionItemName = x.AuctionItem.Name,
+                        Photo=x.AuctionItem.Photo,
+                        StartingBid=x.StartingBid
+
+                    })
+                    .OrderByDescending(x => x.Id)
+                    .ToListAsync();
+
+                return new ResponseModel<List<AuctionListDto>>
+                {
+                    Success = true,
+                    Message = "Auctions retrieved successfully",
+                    Data = auctions
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<List<AuctionListDto>>
+                {
+                    Success = false,
+                    Message = ex.Message,
+                    Data = new List<AuctionListDto>()
+                };
+            }
+        }
+        public class AuctionListDto
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public DateTime StartDate { get; set; }
+            public DateTime EndDate { get; set; }
+            public bool IsClosed { get; set; }
+            public int AuctionItemId { get; set; }
+            public string AuctionItemName { get; set; }
+            public string Photo { get; set; }
+            public decimal StartingBid { get; set; }
+        }
+        public class ViewAuctionDto
+        {
+            public int Id { get; set; }
+
+            public string Title { get; set; }
+
+            public string Description { get; set; }
+
+            public DateTime StartDate { get; set; }
+
+            public DateTime EndDate { get; set; }
+
+            public decimal StartingBid { get; set; }
+
+            public bool IsClosed { get; set; }
+
+            public int AuctionItemId { get; set; }
+
+            // Highest bid information
+            public decimal HighestBid { get; set; }
+
+            public string HighestBidUsername { get; set; }
+
+            public string HighestBidUserId { get; set; }
+        }
+        public async Task<ResponseModel<ViewAuctionDto>> GetAuctionById(
+     int auctionId,
+     string userId)
+        {
+            try
+            {
+                var auction = await _dbContext.AuctionsTbl
+                    .Include(x => x.AuctionItem)
+                    .Include(x => x.Bids)
+                        .ThenInclude(b => b.User)
+                    .FirstOrDefaultAsync(x =>
+                        x.Id == auctionId &&
+                        x.AuctionItem.UserId == userId);
+
+                if (auction == null)
+                {
+                    return new ResponseModel<ViewAuctionDto>
+                    {
+                        Success = false,
+                        Message = "Auction not found",
+                        Data = null
+                    };
+                }
+
+                // Get highest bid
+                var highestBid = auction.Bids
+                    .OrderByDescending(b => b.Amount)
+                    .FirstOrDefault();
+
+                var auctionDto = new ViewAuctionDto
+                {
+                    Id = auction.Id,
+
+                    Title = auction.Title,
+
+                    Description = auction.Description,
+
+                    StartDate = auction.StartDate,
+
+                    EndDate = auction.EndDate,
+
+                    StartingBid = auction.StartingBid,
+
+                    IsClosed = auction.IsClosed,
+
+                    AuctionItemId = auction.AuctionItemId,
+
+                    HighestBid = highestBid?.Amount ?? auction.StartingBid,
+
+                    HighestBidUsername =
+                        highestBid?.User?.UserName ?? "No bids yet",
+
+                    HighestBidUserId =
+                        highestBid?.UserId ?? null
+                };
+
+                return new ResponseModel<ViewAuctionDto>
+                {
+                    Success = true,
+                    Message = "Auction retrieved successfully",
+                    Data = auctionDto
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<ViewAuctionDto>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}",
+                    Data = null
                 };
             }
         }

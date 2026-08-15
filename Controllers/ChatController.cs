@@ -1,6 +1,8 @@
 ﻿using Live_Bidding_System_App.Repositories.Chat;
 using Live_Bidding_System_App.Repositories.Chat.DTO;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Live_Bidding_System_App.Controllers
 {
@@ -15,21 +17,21 @@ namespace Live_Bidding_System_App.Controllers
             _chattingRepository = chattingRepository;
         }
 
-        // [Authorize(AuthenticationSchemes = "Bearer")]
+        [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpPost("createChat")]
         public async Task<IActionResult> CreateChat(CreatechatDto createchatDto, int auctionId)
         {
             try
             {
-                string userId = "30c19a4a-6b00-4a93-b0e4-4aedc446409e";
+                string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 var result = await _chattingRepository.CreateChat(createchatDto, auctionId, userId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Message); // Success case
+                    return Ok(result);
                 }
 
-                return BadRequest(result.Message); // Failure case
+                return BadRequest(result); 
             }
             catch (Exception ex)
             {
@@ -37,19 +39,19 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        [HttpGet("getAllChatsByRoomId/{roomId}")]
-        public async Task<IActionResult> GetAllChatsByRoomId(int roomId)
+        [HttpGet("getAllChatsByRoomId")]
+        public async Task<IActionResult> GetAllChatsByRoomId([FromQuery]int auctionId)
         {
             try
             {
-                var result = await _chattingRepository.GetAllChatsByRoomId(roomId);
+                var result = await _chattingRepository.GetAllChatsByRoomId(auctionId);
 
-                if (result.IsSuccess)
+                if (result.Success)
                 {
-                    return Ok(result.Data); // Success case
+                    return Ok(result); 
                 }
 
-                return result.Message == "Item not found" ? NotFound(result.Message) : BadRequest(result.Message); // NotFound or Failure case
+                return BadRequest(result); 
             }
             catch (Exception ex)
             {

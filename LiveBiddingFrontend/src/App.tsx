@@ -12,6 +12,8 @@ import AdminDashboard from "./pages/AdminDashboard";
 import { ToastContainer } from "react-toastify";
 import SellerDashboard from "./pages/SellerDashboard";
 import BuyerDashboard from "./pages/BuyerDashboard";
+import AuctionBrowser from "./components/Buyer/AuctionBrowser";
+import AuctionChat from "./components/Buyer/AuctionChat";
 
 
 function App() {
@@ -21,7 +23,15 @@ function App() {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<Landing />} />
+<Route
+  path="/auction-browser"
+  element={<AuctionBrowser />}
+/>
 
+<Route
+  path="/auction-chat/:auctionId"
+  element={<AuctionChat />}
+/>
           
           {/* Auth Routes */}
 

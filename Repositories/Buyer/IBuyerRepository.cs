@@ -5,13 +5,17 @@ namespace Live_Bidding_System_App.Repositories.Buyer
 {
     public interface IBuyerRepository
     {
-        public Task<OperationResult<string>> PlaceBid(decimal amount, int auctionId, string userId);
-        public Task<OperationResult<IEnumerable<ViewBidsDto>>> GetMyBidsByUserId(string userId);
-        public Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAllAuctions();
-        public Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAuctionsByUserId(string userId);
-        public Task<OperationResult<IEnumerable<ViewAuctionsDto>>> GetAuctionsByCategory(string category);
-        //public Task<OperationResult<string>> DeleteAuctionItem(int itemId);
-        //public Task<OperationResult<ViewAuctionItemDto>> GetAuctionItemById(int itemId);
+        public Task<ResponseModel<string>> PlaceBid(decimal amount, int auctionId, string userId);
+
+        public Task<ResponseModel<IEnumerable<ViewBidsDto>>> GetMyBidsByUserId(string userId);
+
+        public Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAllAuctions(string userId);
+
+        public Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAuctionsByUserId(string userId);
+
+        public Task<ResponseModel<IEnumerable<ViewAuctionsDto>>> GetAuctionsByCategory(string category);
+
+        //public Task<ResponseModel<string>> DeleteAuctionItem(int itemId);
+        //public Task<ResponseModel<ViewAuctionItemDto>> GetAuctionItemById(int itemId);
     }
 }
-

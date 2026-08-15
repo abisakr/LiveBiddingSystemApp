@@ -22,10 +22,12 @@ import {
 // Components
 import SellerGreeting from "../components/Seller/SellerGreeting";
 import SellerAuctionItems from "../components/Seller/SellerAuctionItems";
-import CreateAuctionItem from "../components/Seller/CreateAuctionItem";
+import CreateAuctionItem from "../components/Seller/AuctionManagement";
 import ItemCategoryManagement from "../components/Seller/ItemCategoryManagement";
 import SellerProfile from "../components/Seller/SellerProfile";
 import NotificationCenter from "../components/shared/NotificationCenter";
+import AuctionManagement from "../components/Seller/AuctionManagement";
+import AuctionChat from "../components/Buyer/AuctionChat";
 
 export default function SellerDashboard() {
   const navigate = useNavigate();
@@ -378,19 +380,22 @@ export default function SellerDashboard() {
 
             {/* AUCTION ITEMS */}
             {activeTab === "items" && (
-              <SellerAuctionItems
-                items={auctionItems}
-                refreshItems={loadAuctionItems}
+               <AuctionManagement
+              
+              />
+            )}
+              {activeTab === "chat" && (
+               <AuctionChat
+              
               />
             )}
 
             {/* CREATE */}
             {activeTab === "create" && (
-              <CreateAuctionItem
-                onCreated={() => {
-                  loadAuctionItems();
-                  setActiveTab("items");
-                }}
+            
+               <SellerAuctionItems
+                items={auctionItems}
+                refreshItems={loadAuctionItems}
               />
             )}
 
