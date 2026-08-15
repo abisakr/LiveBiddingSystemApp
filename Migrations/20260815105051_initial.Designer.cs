@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Live_Bidding_System_App.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260814162002_added")]
-    partial class added
+    [Migration("20260815105051_initial")]
+    partial class initial
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
