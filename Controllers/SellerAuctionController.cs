@@ -60,7 +60,7 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        [Authorize(AuthenticationSchemes = "Bearer")]
+        [Authorize(AuthenticationSchemes = "Bearer", Roles = "Seller")]
         [HttpPost("createAuctionItem")]
         public async Task<IActionResult> CreateAuctionItem([FromForm] CreateAuctionItemDto createAuctionItemDto, int categoryId)
         {
@@ -161,7 +161,7 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Seller")]
+        [Authorize(AuthenticationSchemes = "Bearer")]
         [HttpGet("getmyAuctionItems")]
         public async Task<IActionResult> GetMyAuctionItems()
         {
