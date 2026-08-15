@@ -27,7 +27,7 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                 {
                     Title = auctions.Title,
                     Description = auctions.Description,
-                    Photo = Convert.ToBase64String(auctions.AuctionItem.Photo),
+                    Photo = auctions.AuctionItem.Photo,
                     Category = auctions.AuctionItem.AuctionItemCategory.CategoryName,
                     StartDate = auctions.StartDate,
                     EndDate = auctions.EndDate
@@ -49,7 +49,7 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                 {
                     Title = auctions.Title,
                     Description = auctions.Description,
-                    Photo = Convert.ToBase64String(auctions.AuctionItem.Photo),
+                    Photo = auctions.AuctionItem.Photo,
                     Category = auctions.AuctionItem.AuctionItemCategory.CategoryName,
                     StartDate = auctions.StartDate,
                     EndDate = auctions.EndDate
@@ -71,7 +71,7 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                 {
                     Title = auctions.Title,
                     Description = auctions.Description,
-                    Photo = Convert.ToBase64String(auctions.AuctionItem.Photo),
+                    Photo = (auctions.AuctionItem.Photo),
                     Category = auctions.AuctionItem.AuctionItemCategory.CategoryName,
                     StartDate = auctions.StartDate,
                     EndDate = auctions.EndDate
@@ -147,7 +147,7 @@ namespace Live_Bidding_System_App.Repositories.Buyer
                 {
                     Title = auctions.Auction.Title,
                     Description = auctions.Auction.Description,
-                    Photo = Convert.ToBase64String(auctions.Auction.AuctionItem.Photo),
+                    Photo = auctions.Auction.AuctionItem.Photo,
                     Category = auctions.Auction.AuctionItem.AuctionItemCategory.CategoryName,
                     Amount = (double)auctions.Amount,
                     StartDate = auctions.Auction.StartDate,

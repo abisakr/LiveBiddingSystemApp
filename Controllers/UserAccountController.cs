@@ -3,14 +3,16 @@ using Live_Bidding_System_App.Helper;
 using Live_Bidding_System_App.Models;
 using Live_Bidding_System_App.Repositories.User;
 using Live_Bidding_System_App.Repositories.User.DTO;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Live_Bidding_System_App.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-
     public class UserAccountController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
@@ -50,9 +52,72 @@ namespace Live_Bidding_System_App.Controllers
                 : BadRequest(result.Message);
         }
 
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin,Buyer,Seller")]
+        [HttpPost("profile")]
+        public async Task<IActionResult> Profile()
+        {
+            string userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+                return BadRequest("User not found");
+            return Ok(new
+            {
+                userId = user.Id,
+                name = user.FullName,
+                email = user.Email,
+                address = user.Address,
+                phoneNumber = user.PhoneNumber
+            });
+        }
+
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin,Buyer,Seller")]
+        [HttpPost("editProfile")]
+        public async Task<IActionResult> EditProfile([FromBody] ProfileEditDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var user = await _userManager.FindByIdAsync(userId);
+
+            if (user == null)
+            {
+                return NotFound("User not found");
+            }
+
+            user.FullName = dto.FullName;
+            user.PhoneNumber = dto.PhoneNo;
+            user.Address = dto.Address;
+
+            var result = await _userManager.UpdateAsync(user);
+
+            if (!result.Succeeded)
+            {
+                return BadRequest(result.Errors);
+            }
+
+            return Ok("Successfully Edited Profile");
+        }
+
         public class GoogleLoginRequestDto
         {
             public string Token { get; set; }
+        }
+
+        public class ProfileEditDto
+        {
+            public string FullName { get; set; }
+            public string PhoneNo { get; set; }
+            public string Address { get; set; }
         }
 
         [HttpPost("google")]

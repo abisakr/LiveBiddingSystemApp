@@ -1,33 +1,44 @@
-﻿using Live_Bidding_System_App.DataContext;
+﻿using HamroShoppingApp.Helper;
+using Live_Bidding_System_App.DataContext;
 using Live_Bidding_System_App.Helper;
 using Live_Bidding_System_App.Models.Seller;
+using Live_Bidding_System_App.Repositories.Admin.DTO;
+using Live_Bidding_System_App.Repositories.Buyer.DTO;
 using Live_Bidding_System_App.Repositories.Seller.DTO;
 using Microsoft.EntityFrameworkCore;
 
 namespace Live_Bidding_System_App.Repositories.Seller
 {
-
     public class SellerRepository : ISellerRepository
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly ApprovalNotification _approvalNotification;
+        private readonly UploadImageHelper _uploadImageHelper;
 
-        public SellerRepository(ApplicationDbContext dbContext, ApprovalNotification approvalNotification)
+        public SellerRepository(ApplicationDbContext dbContext, ApprovalNotification approvalNotification, UploadImageHelper uploadImageHelper)
         {
             _dbContext = dbContext;
             _approvalNotification = approvalNotification;
+            _uploadImageHelper = uploadImageHelper;
         }
 
-        public async Task<OperationResult<string>> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto)
+        public async Task<ResponseModel<string>> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto)
         {
             try
             {
 
 
+                var exists = await _dbContext.AuctionItemCategoryTbl
+               .AnyAsync(x => x.CategoryName != null &&
+                   x.CategoryName.ToLower() == createItemCategoryDto.CategoryName.ToLower());
+                if (exists)
+                {
+                    return new ResponseModel<string> { Success = false,Message = "Category already exists" };
+                }
+
                 var auctionItemCategory = new AuctionItemCategory
                 {
                     CategoryName = createItemCategoryDto.CategoryName
-
                 };
 
                 await _dbContext.AuctionItemCategoryTbl.AddAsync(auctionItemCategory);
@@ -35,148 +46,278 @@ namespace Live_Bidding_System_App.Repositories.Seller
 
                 if (result > 0)
                 {
-                    return OperationResult<string>.SuccessResult("Auction Item Category Successfully Created");
+                    return new ResponseModel<string> { Success = true, Message = "Successfully Created Item Category" };
                 }
-                return OperationResult<string>.FailureResult("Failed to save auction item category");
-
+                return new ResponseModel<string> { Success = false, Message = "Failed to save auction item category" };
             }
             catch (Exception ex)
             {
-                return OperationResult<string>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<string> { Success = false, Message = $"An error occurred: {ex.Message}" };
             }
         }
-        public async Task<OperationResult<string>> CreateAuctionItem(CreateAuctionItemDto createAuctionItemDto, string userId, int categoryId)
+
+
+        public async Task<ResponseModel<string>> DeleteItemCategory(int id)
         {
             try
             {
-                using var stream = createAuctionItemDto.Photo.OpenReadStream();
-                using var memoryStream = new MemoryStream();
-                await stream.CopyToAsync(memoryStream);
+                var auctionItemCategory = await _dbContext.AuctionItemCategoryTbl
+                    .FirstOrDefaultAsync(x => x.Id == id);
 
-                var auctionItem = new AuctionItem
+                if (auctionItemCategory == null)
                 {
-                    Name = createAuctionItemDto.Name,
-                    Description = createAuctionItemDto.Description,
-                    Photo = memoryStream.ToArray(),
-                    UserId = userId,
-                    AuctionItemCategoryId = categoryId
-                };
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction Item Category not found"
+                    };
+                }
 
-                await _dbContext.AuctionItemsTbl.AddAsync(auctionItem);
+                _dbContext.AuctionItemCategoryTbl.Remove(auctionItemCategory);
+
                 var result = await _dbContext.SaveChangesAsync();
 
                 if (result > 0)
                 {
-                    await _approvalNotification.OnAuctionItemCreated(auctionItem.Name);
-                    return OperationResult<string>.SuccessResult("Auction Item Successfully saved");
+                    return new ResponseModel<string>
+                    {
+                        Success = true,
+                        Message = "Auction Item Category Successfully Deleted"
+                    };
                 }
-                return OperationResult<string>.FailureResult("Failed to save auction item");
 
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = "Failed to delete auction item category"
+                };
             }
             catch (Exception ex)
             {
-                return OperationResult<string>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                };
             }
         }
-
-        public async Task<OperationResult<string>> EditAuctionItem(int itemId, EditAuctionItemDto editAuctionItemDto)
+        public async Task<ResponseModel<List<ItemCategoryDto>>> GetAllItemCategories()
         {
             try
             {
-                var auctionItem = await _dbContext.AuctionItemsTbl.FindAsync(itemId);
+                var categories = await _dbContext.AuctionItemCategoryTbl
+                    .Select(x => new ItemCategoryDto
+                    {
+                        Id = x.Id,
+                        CategoryName = x.CategoryName
+                    })
+                    .ToListAsync();
+
+                if (!categories.Any())
+                {
+                    return new ResponseModel<List<ItemCategoryDto>>
+                    {
+                        Success = false,
+                        Message = "No item categories found",
+                        Data = new List<ItemCategoryDto>()
+                    };
+                }
+
+                return new ResponseModel<List<ItemCategoryDto>>
+                {
+                    Success = true,
+                    Message = "Item categories retrieved successfully",
+                    Data = categories
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<List<ItemCategoryDto>>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}",
+                    Data = new List<ItemCategoryDto>()
+                };
+            }
+        }
+     
+
+        public async Task<ResponseModel<string>> CreateUpdateAuctionItem(CreateAuctionItemDto createAuctionItemDto, string userId, int categoryId)
+        {
+            try
+            {
+                if (createAuctionItemDto.Id == 0)
+                {
+                    if (createAuctionItemDto.Photo == null)
+                    {
+                        return new ResponseModel<string> { Success = false, Message = "Please Upload Photo" };
+                    }
+
+                    var photopath = await _uploadImageHelper.UploadImageAsync(createAuctionItemDto.Photo, "auction");
+
+                    var auctionItems = new AuctionItem
+                    {
+                        Name = createAuctionItemDto.Name,
+                        Description = createAuctionItemDto.Description,
+                        Photo = photopath,
+                        UserId = userId,
+                        AuctionItemCategoryId = categoryId
+                    };
+
+                    await _dbContext.AuctionItemsTbl.AddAsync(auctionItems);
+                    var results = await _dbContext.SaveChangesAsync();
+
+                    if (results > 0)
+                    {
+                        await _approvalNotification.OnAuctionItemCreated(auctionItems.Name);
+                        return new ResponseModel<string>
+                        {
+                            Success = true,
+                            Message = "Auction Item Successfully saved"
+                        };
+                    }
+                    return new ResponseModel<string> { Success = false, Message = "Failed to save auction item" };
+                }
+                var auctionItem = await _dbContext.AuctionItemsTbl.FindAsync(createAuctionItemDto.Id);
                 if (auctionItem == null)
-                    return OperationResult<string>.NotFoundResult();
+                    return new ResponseModel<string>
+                    {
+                        Success = true,
+                        Message = "Auction Item Not Found"
+                    };
                 if (auctionItem.Status == AuctionItemStatus.Approved || auctionItem.Status == AuctionItemStatus.Rejected)
                 {
-                    return OperationResult<string>.FailureResult($"Cant edit {auctionItem.Status} auction item");
-                }
-                // Only update properties if provided
-                if (!string.IsNullOrEmpty(editAuctionItemDto.Name))
-                {
-                    auctionItem.Name = editAuctionItemDto.Name;
-                }
-
-                if (!string.IsNullOrEmpty(editAuctionItemDto.Description))
-                {
-                    auctionItem.Description = editAuctionItemDto.Description;
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = $"Cant edit {auctionItem.Status} auction item"
+                    };
                 }
 
-                if (editAuctionItemDto.Photo != null)
+                auctionItem.Name = createAuctionItemDto.Name;
+                auctionItem.Description = createAuctionItemDto.Description;
+
+                if (createAuctionItemDto.Photo != null)
                 {
-                    using var stream = editAuctionItemDto.Photo.OpenReadStream();
-                    using var memoryStream = new MemoryStream();
-                    await stream.CopyToAsync(memoryStream);
-                    auctionItem.Photo = memoryStream.ToArray();
+                    var replacedPhotoPath = await _uploadImageHelper.ReplaceImageAsync("auction", auctionItem.Photo, createAuctionItemDto.Photo);
+                    auctionItem.Photo = replacedPhotoPath;
                 }
 
                 _dbContext.AuctionItemsTbl.Update(auctionItem);
                 var result = await _dbContext.SaveChangesAsync();
 
-                return result > 0
-                    ? OperationResult<string>.SuccessResult("Auction item edited successfully")
-                    : OperationResult<string>.FailureResult("Failed to edit auction item");
+                return
+                    new ResponseModel<string> { Success = true, Message = "Auction item edited successfully" };
             }
             catch (Exception ex)
             {
-                return OperationResult<string>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<string> { Success = false, Message = $"{ex.Message}" };
             }
         }
 
-
-        public async Task<OperationResult<string>> DeleteAuctionItem(int itemId)
+        public async Task<ResponseModel<string>> DeleteAuctionItem(int itemId)
         {
             try
             {
                 var auctionItem = await _dbContext.AuctionItemsTbl.FindAsync(itemId);
                 if (auctionItem == null)
-                    return OperationResult<string>.NotFoundResult();
+                    return new ResponseModel<string> { Success = false, Message = "Auction item not found" };
 
                 _dbContext.AuctionItemsTbl.Remove(auctionItem);
                 var result = await _dbContext.SaveChangesAsync();
 
                 return result > 0
-                    ? OperationResult<string>.SuccessResult("Auction item deleted successfully")
-                    : OperationResult<string>.FailureResult("Failed to delete auction item");
+                    ? new ResponseModel<string> { Success = true, Message = "Auction item deleted successfully" }
+                    : new ResponseModel<string> { Success = false, Message = "Failed to delete auction item" };
             }
             catch (Exception ex)
             {
-                return OperationResult<string>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<string> { Success = false, Message = $"An error occurred: {ex.Message}" };
             }
         }
 
-        public async Task<OperationResult<ViewAuctionItemDto>> GetAuctionItemById(int itemId)
+        public async Task<ResponseModel<ViewAuctionItemDto>> GetAuctionItemById(int itemId)
         {
             try
             {
                 var auctionItem = await _dbContext.AuctionItemsTbl.FindAsync(itemId);
                 if (auctionItem == null)
-                    return OperationResult<ViewAuctionItemDto>.NotFoundResult();
+                    return new ResponseModel<ViewAuctionItemDto> { Success = false, Message = "Auction item not found" };
 
                 var auctionItemDto = new ViewAuctionItemDto
                 {
                     Name = auctionItem.Name,
                     Description = auctionItem.Description,
-                    Photo = Convert.ToBase64String(auctionItem.Photo),
+                    Photo = auctionItem.Photo,
                     Status = auctionItem.Status.ToString(),
                     AuctionItemCategoryId = auctionItem.AuctionItemCategoryId
                 };
 
-                return OperationResult<ViewAuctionItemDto>.SuccessResult("Item found", auctionItemDto);
+                return new ResponseModel<ViewAuctionItemDto>
+                {
+                    Success = true,
+                    Message = "Auction item retrieved successfully",
+                    Data = auctionItemDto
+                };
             }
             catch (Exception ex)
             {
-                return OperationResult<ViewAuctionItemDto>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<ViewAuctionItemDto> { Success = false, Message = $"An error occurred: {ex.Message}" };
             }
         }
 
-        public async Task<OperationResult<IEnumerable<ViewAuctionItemDto>>> GetAllAuctionItems(AuctionItemStatus? status)
+        public async Task<ResponseModel<List<ViewAuctionItemDto>>> GetMyAuctionItems(string userId)
         {
             try
             {
-                // Retrieve items based on status or all items if status is null
+                var auctionItems = await _dbContext.AuctionItemsTbl
+                    .Where(a => a.UserId == userId)
+                    .ToListAsync();
+
+                if (!auctionItems.Any())
+                {
+                    return new ResponseModel<List<ViewAuctionItemDto>>
+                    {
+                        Success = false,
+                        Message = "No auction items found for this user"
+                    };
+                }
+
+                var auctionItemDto = auctionItems.Select(item => new ViewAuctionItemDto
+                {
+                    AuctionId = item.Id,
+                    Name = item.Name,
+                    Description = item.Description,
+                    Photo = item.Photo != null
+                        ? item.Photo
+                        : null,
+                    Status = item.Status.ToString(),
+                    AuctionItemCategoryId = item.AuctionItemCategoryId
+                }).ToList();
+
+                return new ResponseModel<List<ViewAuctionItemDto>>
+                {
+                    Success = true,
+                    Message = "Auction items retrieved successfully",
+                    Data = auctionItemDto
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<List<ViewAuctionItemDto>>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                };
+            }
+        }
+
+        public async Task<ResponseModel<IEnumerable<ViewAuctionItemDto>>> GetAllAuctionItems(AuctionItemStatus? status)
+        {
+            try
+            {
                 var auctionItemsQuery = _dbContext.AuctionItemsTbl.AsQueryable();
 
-                // If a status is provided, filter by that status
                 if (status.HasValue)
                 {
                     auctionItemsQuery = auctionItemsQuery.Where(a => a.Status == status.Value);
@@ -184,31 +325,39 @@ namespace Live_Bidding_System_App.Repositories.Seller
 
                 var auctionItems = await auctionItemsQuery.ToListAsync();
 
-                // Check if no items are found
                 if (auctionItems == null || !auctionItems.Any())
                 {
-                    return OperationResult<IEnumerable<ViewAuctionItemDto>>.NotFoundResult();
+                    return new ResponseModel<IEnumerable<ViewAuctionItemDto>>
+                    {
+                        Success = false,
+                        Message = "No auction items found"
+                    };
                 }
 
-                // Map to DTO
                 var auctionItemDtos = auctionItems.Select(auctionItem => new ViewAuctionItemDto
                 {
                     Name = auctionItem.Name,
                     Description = auctionItem.Description,
                     Status = auctionItem.Status.ToString(),
-                    Photo = Convert.ToBase64String(auctionItem.Photo),
+                    Photo = auctionItem.Photo,
                     AuctionItemCategoryId = auctionItem.AuctionItemCategoryId
                 }).ToList();
 
-                return OperationResult<IEnumerable<ViewAuctionItemDto>>.SuccessResult("Auction items retrieved successfully", auctionItemDtos);
+                return new ResponseModel<IEnumerable<ViewAuctionItemDto>>
+                {
+                    Success = true,
+                    Message = "Auction items retrieved successfully",
+                    Data = auctionItemDtos
+                };
             }
             catch (Exception ex)
             {
-                return OperationResult<IEnumerable<ViewAuctionItemDto>>.FailureResult($"An error occurred: {ex.Message}");
+                return new ResponseModel<IEnumerable<ViewAuctionItemDto>>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                };
             }
         }
-
-
     }
-
 }

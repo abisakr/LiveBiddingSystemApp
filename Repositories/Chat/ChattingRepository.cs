@@ -69,23 +69,22 @@ namespace Live_Bidding_System_App.Repositories.Chat
         {
             try
             {
-                // Retrieve chat messages for the specified room
+             
                 var chats = await _dbContext.ChatMessagesTbl
-                    .Include(cm => cm.User) // Include user details to get user names
+                    .Include(cm => cm.User) 
                     .Where(cm => cm.ChatRoomId == roomId)
-                    .OrderBy(cm => cm.SentTime) // Optionally order by time
+                    .OrderBy(cm => cm.SentTime) 
                     .ToListAsync();
 
-                // Check if any chats were found
+          
                 if (chats == null || !chats.Any())
                     return OperationResult<IEnumerable<ViewChatsDto>>.NotFoundResult();
 
-                // Map chat messages to DTOs
                 var chatDtos = chats.Select(chat => new ViewChatsDto
                 {
                     Content = chat.Content,
                     SentTime = chat.SentTime,
-                    UserName = chat.User.UserName // Assuming ApplicationUser has a UserName property
+                    UserName = chat.User.UserName
                 }).ToList();
 
                 return OperationResult<IEnumerable<ViewChatsDto>>.SuccessResult("Chats retrieved successfully.", chatDtos);
