@@ -88,19 +88,18 @@ namespace Live_Bidding_System_App.Repositories.Chat
                         Message = "Failed to send message."
                     };
                 }
-
                 await _chatHub.Clients
-                    .Group(chatRoom.Id.ToString())
-                    .SendAsync(
-                        "ReceiveMessage",
-                        new
-                        {
-                            Id = chatMessage.Id,
-                            Content = chatMessage.Content,
-                            UserId = chatMessage.UserId,
-                            SentTime = chatMessage.SentTime
-                        }
-                    );
+     .Group(auctionId.ToString())
+     .SendAsync(
+         "ReceiveMessage",
+         new
+         {
+             Id = chatMessage.Id,
+             Content = chatMessage.Content,
+             UserId = chatMessage.UserId,
+             SentTime = chatMessage.SentTime
+         }
+     );
 
                 return new ResponseModel<string>
                 {
