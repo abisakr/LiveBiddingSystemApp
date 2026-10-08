@@ -1,13 +1,13 @@
 import type { ApiResponse, AdminProfile, AdminDashboardStats, AdminDoctorItem, AdminPatient, AdminFeedback, BlogCategory, PatientRegisterRequest, PatientLoginRequest, DoctorLoginRequest, DoctorRegisterRequest, Specialization, XRayHistoryRecord, LoginRequest } from "../types/auth";
 
-const API_BASE_URL = "https://localhost:7060/api";
+const API_BASE_URL = "https://localhost:7095/api";
 
 //For registering a new user
 export async function patientRegisterUser(
   data: PatientRegisterRequest
 ) {
   const response = await fetch(
-    "https://localhost:7060/api/AuthPatientRegistration/register-patient",
+    "https://localhost:7095/api/AuthPatientRegistration/register-patient",
     {
       method: "POST",
       headers: {
@@ -30,7 +30,7 @@ export async function doctorRegisterUser(
   data: DoctorRegisterRequest
 ) {
   const response = await fetch(
-    "https://localhost:7060/api/AuthDoctorRegistration/register-doctor",
+    "https://localhost:7095/api/AuthDoctorRegistration/register-doctor",
     {
       method: "POST",
       headers: {
@@ -48,10 +48,7 @@ return result;
 }
 
 //For logging in an existing user
-
-export async function LoginUser(
-  data: LoginRequest
-) {
+export async function LoginUser(data: any) {
   const response = await fetch(
     "https://localhost:7095/api/UserAccount/login",
     {
@@ -63,10 +60,35 @@ export async function LoginUser(
     }
   );
 
-  const result = await response.json();
+  const text = await response.text();
+  let result: any = text;
+  
+  try {
+    if (text) result = JSON.parse(text);
+  } catch (e) {
+    // Ignore parse errors, treat as raw text
+  }
 
+  // Handle errors
   if (!response.ok) {
-    throw new Error(result);
+    let errorMessage = "Invalid email or password.";
+
+    if (typeof result === 'object' && result !== null) {
+      if (result.errors) {
+        const firstErrorKey = Object.keys(result.errors)[0];
+        if (firstErrorKey && result.errors[firstErrorKey].length > 0) {
+          errorMessage = result.errors[firstErrorKey][0];
+        }
+      } else if (result.message) {
+        errorMessage = result.message;
+      } else if (result.title) {
+        errorMessage = result.title;
+      }
+    } else if (typeof result === 'string' && result.trim() !== '') {
+      errorMessage = result;
+    }
+
+    throw new Error(errorMessage);
   }
 
   return result;
@@ -535,7 +557,7 @@ export async function deleteBlogCategory(categoryId: number, token: string): Pro
 };
 
 export async function getAdminProfile(token: string): Promise<AdminProfile> {
-  const response = await fetch(`${API_BASE_URL}/Admin/profile`, {
+  const response = await fetch(`${API_BASE_URL}/AdminAccount/profile`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -623,7 +645,7 @@ export async function getAllPatientAppointments(token: string) {
 }
 
 export const markNotificationAsRead = async (notificationId: number, token: string) => {
-  const response = await fetch(`https://localhost:7060/api/Notification/isRead?notificationId=${notificationId}`, {
+  const response = await fetch(`https://localhost:7095/api/Notification/isRead?notificationId=${notificationId}`, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${token}`,
@@ -635,7 +657,7 @@ export const markNotificationAsRead = async (notificationId: number, token: stri
 };
 
 export async function editPatientProfile(data: any, token: string) {
-  const response = await fetch(`https://localhost:7060/api/AuthPatientRegistration/editPatientProfile`, {
+  const response = await fetch(`https://localhost:7095/api/AuthPatientRegistration/editPatientProfile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

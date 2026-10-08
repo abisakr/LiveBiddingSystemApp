@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "https://localhost:7060/api";
+const API_BASE_URL = "https://localhost:7095/api";
 
 // Get doctor profile
 export async function fetchDoctorOwnDetails(token: string) {
@@ -211,13 +211,13 @@ export const updateAppointmentStatus = (appointmentId: number, status: number, t
 
 
 export const getPatientById = (patientId: number, token: string) => 
-  fetch(`https://localhost:7060/api/Patients/getPatientById?patientId=${patientId}`, {
+  fetch(`https://localhost:7095/api/Patients/getPatientById?patientId=${patientId}`, {
     headers: { Authorization: `Bearer ${token}` }
   }).then(res => res.json());
 
 
 export const getPatientXrayHistory = (patientId: number, token: string) => 
-  fetch(`https://localhost:7060/api/XRayRecords/xray-history?patientId=${patientId}`, {
+  fetch(`https://localhost:7095/api/XRayRecords/xray-history?patientId=${patientId}`, {
     method: "GET",
     headers: { 
       "Authorization": `Bearer ${token}`,
@@ -229,7 +229,7 @@ export const getPatientXrayHistory = (patientId: number, token: string) =>
   });
   
   export async function editDoctorProfile(data: any, token: string) {
-  const response = await fetch(`https://localhost:7060/api/AuthDoctorRegistration/editDoctorProfile`, {
+  const response = await fetch(`https://localhost:7095/api/AuthDoctorRegistration/editDoctorProfile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

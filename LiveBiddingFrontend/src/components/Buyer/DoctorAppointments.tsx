@@ -103,7 +103,7 @@ export default function DoctorAppointments() {
             <div className="relative -mt-12 flex items-end gap-6 mb-8">
               <div className="w-32 h-32 bg-white p-1 rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
                 {selectedPatient.profilePictureUrl ? (
-                  <img src={`https://localhost:7060${selectedPatient.profilePictureUrl}`} className="w-full h-full object-cover" />
+                  <img src={`https://localhost:7095${selectedPatient.profilePictureUrl}`} className="w-full h-full object-cover" />
                 ) : <div className="w-full h-full bg-blue-50 flex items-center justify-center text-blue-600 text-4xl font-bold">{selectedPatient.fullName.charAt(0)}</div>}
               </div>
               <div className="mb-2">
@@ -155,7 +155,7 @@ export default function DoctorAppointments() {
                     className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex gap-5 hover:shadow-xl hover:border-blue-200 transition-all cursor-pointer group"
                 >
                   <div className="w-32 h-32 bg-gray-900 rounded-2xl overflow-hidden flex-shrink-0 relative">
-                    <img src={`https://localhost:7060/${record.xRayImageUrl}`} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
+                    <img src={`https://localhost:7095/${record.xRayImageUrl}`} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
                        <Eye className="text-white" />
                     </div>
@@ -203,13 +203,13 @@ export default function DoctorAppointments() {
                       <div className="space-y-4 text-center">
                          <p className="text-xs font-black text-gray-400 uppercase tracking-widest">Input X-ray Scan</p>
                          <div className="bg-gray-100 p-4 rounded-[2rem] border-2 border-gray-200 shadow-inner">
-                            <img src={`https://localhost:7060/${selectedRecord.xRayImageUrl}`} className="w-full h-auto rounded-2xl" alt="Raw" />
+                            <img src={`https://localhost:7095/${selectedRecord.xRayImageUrl}`} className="w-full h-auto rounded-2xl" alt="Raw" />
                          </div>
                       </div>
                       <div className="space-y-4 text-center">
                          <p className="text-xs font-black text-blue-600 uppercase tracking-widest">AI Visualization (GradCAM)</p>
                          <div className="bg-gray-100 p-4 rounded-[2rem] border-2 border-blue-100 shadow-inner">
-                            <img src={`https://localhost:7060/${selectedRecord.gradCamUrl}`} className="w-full h-auto rounded-2xl" alt="Gradcam" />
+                            <img src={`https://localhost:7095/${selectedRecord.gradCamUrl}`} className="w-full h-auto rounded-2xl" alt="Gradcam" />
                          </div>
                       </div>
                    </div>
@@ -279,7 +279,7 @@ export default function DoctorAppointments() {
                     onClick={() => apt.status === 'Accepted' && handlePatientClick(apt.patientId)}
                   >
                     {apt.profilePictureUrl ? (
-                      <img src={`https://localhost:7060${apt.profilePictureUrl}`} className="w-full h-full object-cover" />
+                      <img src={`https://localhost:7095${apt.profilePictureUrl}`} className="w-full h-full object-cover" />
                     ) : <User className="text-blue-400" size={32} />}
                   </div>
                   <div>

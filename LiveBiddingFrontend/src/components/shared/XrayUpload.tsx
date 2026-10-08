@@ -57,7 +57,7 @@ const fileInputRef = useRef<HTMLInputElement>(null);
     const formData = new FormData();
 formData.append("XRayImage", file);
 
-      const response = await fetch('https://localhost:7060/api/XRayRecords/detect-pneumonia', {
+      const response = await fetch('https://localhost:7095/api/XRayRecords/detect-pneumonia', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -191,7 +191,7 @@ formData.append("XRayImage", file);
             <div className="bg-white rounded-lg shadow p-8">
               <h2 className="text-2xl font-bold text-gray-900 mb-6">Visual Explainability (GradCAM)</h2>
               <div className="bg-gray-50 rounded-lg p-6">
-                <img src={`https://localhost:7060${result.gradCamUrl}`} alt="GradCAM Heatmap" className="max-h-96 mx-auto rounded-lg" />
+                <img src={`https://localhost:7095${result.gradCamUrl}`} alt="GradCAM Heatmap" className="max-h-96 mx-auto rounded-lg" />
                 <p className="text-sm text-gray-600 mt-4">Red/hot areas indicate regions of interest for pneumonia detection</p>
               </div>
             </div>

@@ -6,5 +6,6 @@ namespace Live_Bidding_System_App.Repositories.Seller.DTO
     {
         [Required]
         public string CategoryName { get; set; }
+        public int Id { get; set; } = 0;
     }
 }

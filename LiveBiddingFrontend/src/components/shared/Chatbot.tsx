@@ -51,7 +51,7 @@ export default function Chatbot() {
 
     try {
       // TODO: Replace with actual Google Dialogflow API call
-      const response = await fetch('https://localhost:7060/api/Chatbot/chat', {
+      const response = await fetch('https://localhost:7095/api/Chatbot/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text }),

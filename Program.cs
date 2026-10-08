@@ -126,7 +126,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-    await SeedRoles(roleManager);
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(); 
+
+    await SeedRolesAndUser(roleManager, userManager);
 }
 
 if (app.Environment.IsDevelopment())
@@ -156,9 +158,10 @@ RecurringJob.AddOrUpdate<CreateBid>(
     Cron.Hourly);
 app.Run();
 
-async Task SeedRoles(RoleManager<IdentityRole> roleManager)
+async Task SeedRolesAndUser(RoleManager<IdentityRole> roleManager, UserManager<ApplicationUser> userManager)
 {
-    string[] roleNames = { "Buyer", "Seller" };
+    
+    string[] roleNames = { "Admin", "Buyer", "Seller" };
 
     foreach (var roleName in roleNames)
     {
@@ -166,6 +169,37 @@ async Task SeedRoles(RoleManager<IdentityRole> roleManager)
         if (!roleExists)
         {
             await roleManager.CreateAsync(new IdentityRole(roleName));
+        }
+    }
+
+    string adminEmail = "admin@admin.com";
+    string adminPassword = "admin@admin.com";
+
+    var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
+
+    if (existingAdmin == null)
+    {
+        var newAdmin = new ApplicationUser
+        {
+            UserName = adminEmail,
+            FullName = "System Admin",
+            Email = adminEmail,
+            EmailConfirmed = true
+
+        };
+
+        var createAdminResult = await userManager.CreateAsync(newAdmin, adminPassword);
+
+        if (createAdminResult.Succeeded)
+        {
+            await userManager.AddToRoleAsync(newAdmin, "Admin");
+        }
+        else
+        {
+            foreach (var error in createAdminResult.Errors)
+            {
+                Console.WriteLine($"Error seeding user: {error.Description}");
+            }
         }
     }
 }

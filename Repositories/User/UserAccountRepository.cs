@@ -21,7 +21,14 @@ namespace Live_Bidding_System_App.Repositories.User
             try
             {
                 var user = await _userManager.FindByEmailAsync(loginDto.Email);
+
                 if (user == null || !await _userManager.CheckPasswordAsync(user, loginDto.Password))
+                {
+                    return OperationResult<string>.FailureResult("Invalid username or password.");
+                }
+
+                var hasRole = await _userManager.IsInRoleAsync(user, loginDto.Role);
+                if (!hasRole)
                 {
                     return OperationResult<string>.FailureResult("Invalid username or password.");
                 }
@@ -63,9 +70,7 @@ namespace Live_Bidding_System_App.Repositories.User
 
                 if (userResult.Succeeded && roleResult.Succeeded)
                 {
-
                     return OperationResult<string>.SuccessResult($"User registered successfully and assigned to {registerDto.Role} role.");
-
                 }
                 return OperationResult<string>.FailureResult("User registration failed.");
             }
@@ -74,6 +79,5 @@ namespace Live_Bidding_System_App.Repositories.User
                 return OperationResult<string>.FailureResult("Error occurred while registering user: " + ex.Message);
             }
         }
-
     }
 }

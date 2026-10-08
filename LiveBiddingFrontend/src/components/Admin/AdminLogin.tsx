@@ -1,65 +1,134 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getAdminProfile } from '../../services/authService';
 import { Loader2, Lock, LogIn, Mail, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
+ 
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+
+  try {
+    // Include Admin role in the request payload
+    const loginPayload = {
+      email: email.trim(),
+      password: password,
+      role: "Admin",
+    };
+
+    const loginResponse = await fetch(
+      "https://localhost:7095/api/AdminAccount/adminLogin",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(loginPayload),
+      }
+    );
+
+    if (!loginResponse.ok) {
+      const errorBody = await loginResponse.json().catch(() => null);
+
+      let errorMessage =
+        errorBody?.message ||
+        errorBody?.title ||
+        "Invalid admin credentials";
+
+      if (errorBody?.errors) {
+        const firstErrorKey = Object.keys(errorBody.errors)[0];
+        errorMessage =
+          errorBody.errors[firstErrorKey]?.[0] || errorMessage;
+      }
+
+      throw new Error(errorMessage);
+    }
+
+    const loginData = await loginResponse.json();
+
+    const token =
+      loginData?.data?.token ??
+      loginData?.data?.Token ??
+      loginData?.token ??
+      loginData?.Token ??
+      loginData?.data ??
+      loginData;
+
+    if (typeof token !== "string" || !token.trim()) {
+      throw new Error("Authentication token missing");
+    }
+
+    let adminName = "System Admin";
+    let adminId = "";
+    let adminPhone = "";
 
     try {
-      const response = await fetch('https://localhost:7060/api/Auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message || 'Invalid admin credentials');
-      }
-
-      const data = await response.json();
-      const token = data?.data ?? data?.token ?? data;
-
-      if (typeof token !== 'string' || !token.trim()) {
-        throw new Error('Authentication token missing');
-      }
-
-      // Fetch full admin details using the token
-      const profile = await getAdminProfile(token);
-
-      login(
+      const profileResponse = await fetch(
+        "https://localhost:7095/api/Admin/profile",
         {
-          id: profile.userId,
-          firstName: profile.fullName.split(' ')[0] || 'Admin',
-          lastName: profile.fullName.split(' ').slice(1).join(' ') || 'User',
-          email: profile.email,
-          phone: '',
-          role: 'admin',
-          profileImage: profile.profilePictureUrl,
-        },
-        token
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
       );
-      toast.success("Login successful!");
-      navigate('/admin-dashboard');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Login failed. Please try again.');
-    } finally {
-      setLoading(false);
+
+      if (profileResponse.ok) {
+        const rawText = await profileResponse.text();
+
+        if (rawText.trim()) {
+          const profileJson = JSON.parse(rawText);
+          const profile = profileJson?.data || profileJson;
+
+          adminName =
+            profile?.name ||
+            profile?.fullName ||
+            "System Admin";
+
+          adminId = String(profile?.userId || "");
+          adminPhone = profile?.phoneNumber || "";
+        }
+      }
+    } catch (profileError) {
+      console.warn("Could not load admin profile:", profileError);
     }
-  };
+
+    login(
+      {
+        id: adminId,
+        firstName: adminName.split(" ")[0],
+        lastName:
+          adminName.split(" ").slice(1).join(" ") || "",
+        email: email.trim(),
+        phone: adminPhone,
+        role: "admin",
+        profileImage: "",
+      },
+      token
+    );
+
+    toast.success("Admin login successful!");
+    navigate("/admin-dashboard", { replace: true });
+
+  } catch (err) {
+    toast.error(
+      err instanceof Error
+        ? err.message
+        : "Login failed. Please try again."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="w-full animate-fadeIn">
@@ -70,12 +139,6 @@ export default function AdminLogin() {
         <h1 className="text-2xl font-black text-gray-900 uppercase tracking-tight">Admin Access</h1>
         <p className="text-sm text-gray-400 font-bold uppercase tracking-widest mt-1">Authorized Personnel Only</p>
       </div>
-
-      {/* {error && (
-        <div className="bg-red-50 border border-red-100 text-red-600 px-4 py-3 rounded-2xl text-xs font-bold mb-6 flex items-center gap-2">
-          <Lock size={14} /> {error}
-        </div>
-      )} */}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
@@ -88,7 +151,7 @@ export default function AdminLogin() {
               onChange={(e) => setEmail(e.target.value)}
               required
               className="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-transparent rounded-2xl focus:border-purple-500 focus:bg-white outline-none font-bold text-gray-700 transition-all"
-              placeholder="admin@health.com"
+              placeholder="admin@admin.com"
             />
           </div>
         </div>

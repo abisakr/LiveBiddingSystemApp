@@ -29,7 +29,7 @@ interface ApiResponse<T> {
   data: T;
 }
 
-const API_BASE_URL = 'https://localhost:7060';
+const API_BASE_URL = 'https://localhost:7095';
 
 export default function BlogsShared() {
   const { token } = useAuth(); 

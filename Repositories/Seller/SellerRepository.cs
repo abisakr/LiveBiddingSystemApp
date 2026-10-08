@@ -7,6 +7,7 @@ using Live_Bidding_System_App.Repositories.Admin.DTO;
 using Live_Bidding_System_App.Repositories.Buyer.DTO;
 using Live_Bidding_System_App.Repositories.Seller.DTO;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace Live_Bidding_System_App.Repositories.Seller
 {
@@ -23,55 +24,67 @@ namespace Live_Bidding_System_App.Repositories.Seller
             _uploadImageHelper = uploadImageHelper;
         }
 
-        public async Task<ResponseModel<string>> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto)
+
+        public async Task<ResponseModel<string>> CreateItemCategory(
+            CreateItemCategoryDto createItemCategoryDto)
         {
             try
             {
-                var exists = await _dbContext.AuctionItemCategoryTbl
-               .AnyAsync(x => x.CategoryName != null &&
-                   x.CategoryName.ToLower() == createItemCategoryDto.CategoryName.ToLower());
-                if (exists)
-                {
-                    return new ResponseModel<string> { Success = false, Message = "Category already exists" };
-                }
-
-                var auctionItemCategory = new AuctionItemCategory
-                {
-                    CategoryName = createItemCategoryDto.CategoryName
-                };
-
-                await _dbContext.AuctionItemCategoryTbl.AddAsync(auctionItemCategory);
-                var result = await _dbContext.SaveChangesAsync();
-
-                if (result > 0)
-                {
-                    return new ResponseModel<string> { Success = true, Message = "Successfully Created Item Category" };
-                }
-                return new ResponseModel<string> { Success = false, Message = "Failed to save auction item category" };
-            }
-            catch (Exception ex)
-            {
-                return new ResponseModel<string> { Success = false, Message = $"An error occurred: {ex.Message}" };
-            }
-        }
-
-        public async Task<ResponseModel<string>> DeleteItemCategory(int id)
-        {
-            try
-            {
-                var auctionItemCategory = await _dbContext.AuctionItemCategoryTbl
-                    .FirstOrDefaultAsync(x => x.Id == id);
-
-                if (auctionItemCategory == null)
+                if (createItemCategoryDto == null ||
+                    string.IsNullOrWhiteSpace(createItemCategoryDto.CategoryName))
                 {
                     return new ResponseModel<string>
                     {
                         Success = false,
-                        Message = "Auction Item Category not found"
+                        Message = "Category name is required"
                     };
                 }
 
-                _dbContext.AuctionItemCategoryTbl.Remove(auctionItemCategory);
+                var categoryName = createItemCategoryDto.CategoryName.Trim();
+
+                var exists = await _dbContext.AuctionItemCategoryTbl
+                    .AnyAsync(x =>
+                        x.CategoryName != null &&
+                        x.CategoryName.ToLower() == categoryName.ToLower() &&
+                        x.Id != createItemCategoryDto.Id);
+
+                if (exists)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Category already exists"
+                    };
+                }
+
+                if (createItemCategoryDto.Id == 0)
+                {
+                    var auctionItemCategory = new AuctionItemCategory
+                    {
+                        CategoryName = categoryName
+                    };
+
+                    await _dbContext.AuctionItemCategoryTbl
+                        .AddAsync(auctionItemCategory);
+                }
+                else
+                {
+                    var auctionItemCategory =
+                        await _dbContext.AuctionItemCategoryTbl
+                            .FirstOrDefaultAsync(
+                                x => x.Id == createItemCategoryDto.Id);
+
+                    if (auctionItemCategory == null)
+                    {
+                        return new ResponseModel<string>
+                        {
+                            Success = false,
+                            Message = "Auction Item Category not found"
+                        };
+                    }
+
+                    auctionItemCategory.CategoryName = categoryName;
+                }
 
                 var result = await _dbContext.SaveChangesAsync();
 
@@ -80,14 +93,64 @@ namespace Live_Bidding_System_App.Repositories.Seller
                     return new ResponseModel<string>
                     {
                         Success = true,
-                        Message = "Auction Item Category Successfully Deleted"
+                        Message = createItemCategoryDto.Id == 0
+                            ? "Item Category Successfully Created"
+                            : "Item Category Successfully Updated"
                     };
                 }
 
                 return new ResponseModel<string>
                 {
                     Success = false,
-                    Message = "Failed to delete auction item category"
+                    Message = "No changes were made"
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = $"An error occurred: {ex.Message}"
+                };
+            }
+        }
+
+
+
+        public async Task<ResponseModel<string>> DeleteItemCategory(int id)
+        {
+            try
+            {
+                var category = await _dbContext.AuctionItemCategoryTbl
+                    .FirstOrDefaultAsync(x => x.Id == id);
+
+                if (category == null)
+                {
+                    return new ResponseModel<string>
+                    {
+                        Success = false,
+                        Message = "Auction Item Category not found"
+                    };
+                }
+
+                _dbContext.AuctionItemCategoryTbl.Remove(category);
+
+                var result = await _dbContext.SaveChangesAsync();
+
+                return new ResponseModel<string>
+                {
+                    Success = result > 0,
+                    Message = result > 0
+                        ? "Auction Item Category Successfully Deleted"
+                        : "Failed to delete auction item category"
+                };
+            }
+            catch (DbUpdateException)
+            {
+                return new ResponseModel<string>
+                {
+                    Success = false,
+                    Message = "Cannot delete this category because it may be used by existing auction items."
                 };
             }
             catch (Exception ex)
@@ -314,7 +377,7 @@ namespace Live_Bidding_System_App.Repositories.Seller
         {
             try
             {
-                var auctionItemsQuery = _dbContext.AuctionItemsTbl.AsQueryable();
+                var auctionItemsQuery = _dbContext.AuctionItemsTbl.Include(a => a.AuctionItemCategory).AsQueryable();
 
                 if (status.HasValue)
                 {
@@ -334,10 +397,12 @@ namespace Live_Bidding_System_App.Repositories.Seller
 
                 var auctionItemDtos = auctionItems.Select(auctionItem => new ViewAuctionItemDto
                 {
+                    AuctionId= auctionItem.Id,
                     Name = auctionItem.Name,
                     Description = auctionItem.Description,
                     Status = auctionItem.Status.ToString(),
                     Photo = auctionItem.Photo,
+                    CategoryName=auctionItem.AuctionItemCategory.CategoryName,
                     AuctionItemCategoryId = auctionItem.AuctionItemCategoryId
                 }).ToList();
 
@@ -364,7 +429,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
         {
             try
             {
-                // CREATE AUCTION
                 if (dto.Id == null || dto.Id == 0)
                 {
                     var auction = new Auction
@@ -383,7 +447,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
 
                     await _dbContext.AuctionsTbl.AddAsync(auction);
 
-                    // First save auction so that auction.Id is generated
                     var result = await _dbContext.SaveChangesAsync();
 
                     if (result <= 0)
@@ -395,7 +458,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
                         };
                     }
 
-                    // Create chat room for this auction
                     var chatRoom = new ChatRoom
                     {
                         AuctionId = auction.Id
@@ -421,7 +483,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
                     };
                 }
 
-                // UPDATE AUCTION
                 var existingAuction = await _dbContext.AuctionsTbl
                     .Include(x => x.AuctionItem)
                     .FirstOrDefaultAsync(x => x.Id == dto.Id);
@@ -550,8 +611,11 @@ namespace Live_Bidding_System_App.Repositories.Seller
         {
             try
             {
+
                 var auctions = await _dbContext.AuctionsTbl
+                    .AsNoTracking()
                     .Where(x => x.AuctionItem.UserId == userId)
+                    .OrderByDescending(x => x.Id)
                     .Select(x => new AuctionListDto
                     {
                         Id = x.Id,
@@ -562,12 +626,11 @@ namespace Live_Bidding_System_App.Repositories.Seller
                         IsClosed = x.IsClosed,
                         AuctionItemId = x.AuctionItemId,
                         AuctionItemName = x.AuctionItem.Name,
-                        Photo=x.AuctionItem.Photo,
-                        StartingBid=x.StartingBid
-
+                        Photo = x.AuctionItem.Photo,
+                        StartingBid = x.StartingBid
                     })
-                    .OrderByDescending(x => x.Id)
                     .ToListAsync();
+
 
                 return new ResponseModel<List<AuctionListDto>>
                 {
@@ -617,7 +680,6 @@ namespace Live_Bidding_System_App.Repositories.Seller
 
             public int AuctionItemId { get; set; }
 
-            // Highest bid information
             public decimal HighestBid { get; set; }
 
             public string HighestBidUsername { get; set; }

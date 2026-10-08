@@ -35,6 +35,7 @@
 
 	<ItemGroup>
 	  <Folder Include="Frontend\" />
+	  <Folder Include="Repositories\Admin\DTO\NewFolder\" />
 	  <Folder Include="wwwroot\images\" />
 	</ItemGroup>
 

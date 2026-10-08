@@ -18,6 +18,7 @@ export default function SellerLogin() {
   const {
     register,
     handleSubmit,
+    getValues, // Added getValues
     formState: { errors }
   } = useForm<LoginRequest>();
   
@@ -26,11 +27,18 @@ export default function SellerLogin() {
   const { login } = useAuth();
   const [isForgotMode, setIsForgotMode] = useState(false);
 
-   const onSubmit = async (data: LoginRequest) => {
+  
+const onSubmit = async (data: LoginRequest) => {
   setLoading(true);
 
   try {
-    const response = await LoginUser(data);
+    const loginPayload = {
+      email: data.email,
+      password: data.password,
+      role: "Seller",
+    };
+
+    const response = await LoginUser(loginPayload);
 
     login(
       {
@@ -43,34 +51,31 @@ export default function SellerLogin() {
       },
       response.token
     );
-   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message);}
+
     toast.success("Login successful!");
     navigate("/seller-dashboard");
 
-
-  }catch (error: any) {
-  toast.error(error.message || "Invalid credentials");
-}
-finally {
+  } catch (error: any) {
+    toast.error(error?.message || "Invalid email or password.");
+  } finally {
     setLoading(false);
   }
 };
 
-      
-        const handleGoogleLogin = () => {
-          window.location.href = "https://localhost:7060/api/auth/google-login";
-        };
-       if (isForgotMode) 
-        {
-          return (
-            <ForgotPasswordForm 
-              onBack={() => setIsForgotMode(false)} 
-              initialEmail={getValues("email")} 
-            />
-          );
-        }
+
+  const handleGoogleLogin = () => {
+    window.location.href = "https://localhost:7095/api/auth/google-login";
+  };
+
+  if (isForgotMode) {
+    return (
+      <ForgotPasswordForm 
+        onBack={() => setIsForgotMode(false)} 
+        initialEmail={getValues("email")} 
+      />
+    );
+  }
+
   return (
     <div className="w-full animate-fadeIn">
       {/* --- HEADER --- */}
@@ -112,7 +117,7 @@ finally {
             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Security Password</label>
              <button 
             type="button" 
-            onClick={() => setIsForgotMode(true)} // Toggle mode here
+            onClick={() => setIsForgotMode(true)}
             className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
           >
             Forgot?
@@ -162,12 +167,6 @@ finally {
         />
         Continue with Google
       </button>
-
-    
     </div>
   );
 }
-
-
-
-

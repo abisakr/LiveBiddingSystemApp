@@ -8,8 +8,8 @@ namespace Live_Bidding_System_App.Repositories.Seller
 {
     public interface ISellerRepository
     {
-        public Task<ResponseModel<string>> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto);
-
+        public Task<ResponseModel<string>> CreateItemCategory(DTO.CreateItemCategoryDto createItemCategoryDto);
+        public Task<ResponseModel<string>> DeleteItemCategory(int id);
         public Task<ResponseModel<string>> CreateUpdateAuctionItem(CreateAuctionItemDto createAuctionItemDto, string userId, int categoryId);
 
         public Task<ResponseModel<string>> DeleteAuctionItem(int itemId);

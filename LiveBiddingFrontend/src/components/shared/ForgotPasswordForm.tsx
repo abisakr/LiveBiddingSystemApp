@@ -17,7 +17,7 @@ export default function ForgotPasswordForm({ onBack, initialEmail = "" }: Forgot
 
     setLoading(true);
     try {
-      const response = await fetch('https://localhost:7060/api/Auth/ForgotPassword', {
+      const response = await fetch('https://localhost:7095/api/Auth/ForgotPassword', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),

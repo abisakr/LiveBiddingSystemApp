@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +9,7 @@ import {
   Mail
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import {LoginUser } from "../../services/authService";
+import { LoginUser } from "../../services/authService";
 import ForgotPasswordForm from '../shared/ForgotPasswordForm';
 import { toast } from 'react-toastify';
 import type { LoginRequest } from '../../types/auth';
@@ -19,6 +18,7 @@ export default function BuyerLogin() {
   const {
     register,
     handleSubmit,
+    getValues, // Added getValues so ForgotPasswordForm works
     formState: { errors }
   } = useForm<LoginRequest>();
   
@@ -27,47 +27,54 @@ export default function BuyerLogin() {
   const { login } = useAuth();
   const [isForgotMode, setIsForgotMode] = useState(false);
 
-  const onSubmit = async (data: LoginRequest) => {
+  
+const onSubmit = async (formValues: LoginRequest) => {
   setLoading(true);
 
   try {
-    const response = await LoginUser(data);
+    const loginPayload = {
+      email: formValues.email,
+      password: formValues.password,
+      role: "Buyer",
+    };
+
+    const response = await LoginUser(loginPayload);
 
     login(
       {
         id: "buyer-" + Date.now(),
         firstName: "Buyer",
         lastName: "User",
-        email: data.email,
+        email: formValues.email,
         phone: "",
         role: "buyer",
       },
-      response.token,
+      response.token
     );
 
     toast.success("Login successful!");
     navigate("/buyer-dashboard");
   } catch (error: any) {
-    toast.error(
-      error?.message ||
-        "Invalid credentials. Please try again."
-    );
+    toast.error(error?.message || "Invalid email or password.");
   } finally {
     setLoading(false);
   }
 };
+
       
-        const handleGoogleLogin = () => {
-          window.location.href = "https://localhost:7060/api/auth/google-login";
-        };
-       if (isForgotMode) {
-          return (
-            <ForgotPasswordForm 
-              onBack={() => setIsForgotMode(false)} 
-              initialEmail={getValues("email")} 
-            />
-          );
-        }
+  const handleGoogleLogin = () => {
+    window.location.href = "https://localhost:7095/api/auth/google-login";
+  };
+
+  if (isForgotMode) {
+    return (
+      <ForgotPasswordForm 
+        onBack={() => setIsForgotMode(false)} 
+        initialEmail={getValues("email")} 
+      />
+    );
+  }
+
   return (
     <div className="w-full animate-fadeIn">
       {/* --- HEADER --- */}
@@ -109,7 +116,7 @@ export default function BuyerLogin() {
             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Security Password</label>
              <button 
             type="button" 
-            onClick={() => setIsForgotMode(true)} // Toggle mode here
+            onClick={() => setIsForgotMode(true)}
             className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
           >
             Forgot?
@@ -159,8 +166,6 @@ export default function BuyerLogin() {
         />
         Continue with Google
       </button>
-
-    
     </div>
   );
 }

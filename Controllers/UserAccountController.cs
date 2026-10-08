@@ -29,7 +29,7 @@ namespace Live_Bidding_System_App.Controllers
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login(LoginDto loginDto)
+        public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
         {
             if (loginDto == null)
                 return BadRequest("Please enter the data.");

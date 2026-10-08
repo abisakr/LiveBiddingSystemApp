@@ -21,12 +21,35 @@ namespace Live_Bidding_System_App.Controllers
             _sellerRepository = sellerRepository;
         }
 
-        [HttpPost("createItemCategory")]
-        public async Task<IActionResult> CreateItemCategory(CreateItemCategoryDto createItemCategoryDto)
+        [HttpPost("createeditItemCategory")]
+        public async Task<IActionResult> CreateItemCategory(
+            [FromBody] CreateItemCategoryDto createItemCategoryDto)
         {
             try
             {
-                var result = await _sellerRepository.CreateItemCategory(createItemCategoryDto);
+                var result = await _sellerRepository
+                    .CreateItemCategory(createItemCategoryDto);
+
+                if (result.Success)
+                {
+                    return Ok(result);
+                }
+
+                return BadRequest(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500,
+                    $"An error occurred while processing your request: {ex.Message}");
+            }
+        }
+
+        [HttpGet("getAllItemCategory")]
+        public async Task<IActionResult> AllItemCategory()
+        {
+            try
+            {
+                var result = await _sellerRepository.GetAllItemCategories();
 
                 if (result.Success)
                 {
@@ -41,12 +64,12 @@ namespace Live_Bidding_System_App.Controllers
             }
         }
 
-        [HttpPost("getAllItemCategory")]
-        public async Task<IActionResult> AllItemCategory(CreateItemCategoryDto createItemCategoryDto)
+        [HttpDelete("deleteItemCategory/{id}")]
+        public async Task<IActionResult> DeleteItemCategory(int id)
         {
             try
             {
-                var result = await _sellerRepository.CreateItemCategory(createItemCategoryDto);
+                var result = await _sellerRepository.DeleteItemCategory(id);
 
                 if (result.Success)
                 {
@@ -57,7 +80,8 @@ namespace Live_Bidding_System_App.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, $"An error occurred while processing your request: {ex.Message}");
+                return StatusCode(500,
+                    $"An error occurred while processing your request: {ex.Message}");
             }
         }
 

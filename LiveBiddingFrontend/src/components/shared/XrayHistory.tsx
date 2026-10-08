@@ -15,7 +15,7 @@ interface HistoryRecord {
   dateTime: string;
 }
 
-const API_BASE_URL = 'https://localhost:7060';
+const API_BASE_URL = 'https://localhost:7095';
 
 export default function XrayHistory() {
   const { token } = useAuth();

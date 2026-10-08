@@ -1,24 +1,28 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  CheckCircle, XCircle, Loader2, 
-  Phone, MapPin, Navigation, Info, ExternalLink 
-} from 'lucide-react';
 
-interface Appointment {
-  appointmentId: number;
-  doctorName: string;
-  availableDate: string;
-  availableTime: string;
-  status: string;
-  bookingDateTime: string;
-  profilePictureUrl: string | null;
-  transactionStatus: string;
-  visited: boolean;
-  // NEW DATA FIELDS
-  phoneNumber: string;
-  clinicAddress: string;
-  latitude: number;
-  longitude: number;
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  X,
+  Loader2,
+  FolderOpen,
+  CheckCircle,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react";
+import { toast } from "react-toastify";
+
+interface ItemCategory {
+  id: number;
+  categoryName: string;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data?: T;
 }
 
 interface Props {
@@ -26,252 +30,492 @@ interface Props {
   API_BASE_URL: string;
 }
 
-export default function PatientAppointments({ token, API_BASE_URL }: Props) {
-  const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
-  const [upcomingAppointments, setUpcomingAppointments] = useState<Appointment[]>([]);
+export default function ItemCategoryManagement({
+  token,
+  API_BASE_URL,
+}: Props) {
+  const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedApt, setSelectedApt] = useState<Appointment | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    fetchAppointments();
-  }, [token]);
+  const [search, setSearch] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [editingCategory, setEditingCategory] =
+    useState<ItemCategory | null>(null);
+  const [deleteCategory, setDeleteCategory] =
+    useState<ItemCategory | null>(null);
 
-  const fetchAppointments = async () => {
-    if (!token) return;
-    setLoading(true);
+  const [categoryName, setCategoryName] = useState("");
+
+  // Change this if your controller has a different route prefix.
+  const API_URL = `${API_BASE_URL.replace(/\/$/, "")}/api/SellerAuction`;
+
+  const getHeaders = () => ({
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  });
+
+  // Handle response errors from ASP.NET Core
+  const parseResponse = async <T,>(
+    response: Response
+  ): Promise<ApiResponse<T>> => {
+    const text = await response.text();
+    let result: any = {};
+
     try {
-      const headers = { 'Authorization': `Bearer ${token}` };
-      const [upcomingRes, allRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/Appointments/getUpcommingAppointments`, { headers }),
-        fetch(`${API_BASE_URL}/api/Appointments/patient`, { headers })
-      ]);
+      result = text ? JSON.parse(text) : {};
+    } catch {
+      throw new Error(text || "Unexpected server response.");
+    }
 
-      const upcomingJson = await upcomingRes.json();
-      const allJson = await allRes.json();
+    if (!response.ok || result.success === false) {
+      const validationError = result.errors
+        ? Object.values(result.errors).flat()[0]
+        : null;
 
-      if (upcomingJson.success) setUpcomingAppointments(upcomingJson.data);
-      if (allJson.success) setAllAppointments(allJson.data);
-    } catch (error) {
-      console.error("Error fetching appointments:", error);
+      throw new Error(
+        String(
+          validationError ||
+            result.message ||
+            result.title ||
+            "Something went wrong."
+        )
+      );
+    }
+
+    return result as ApiResponse<T>;
+  };
+
+  // GET ALL CATEGORIES
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/getAllItemCategory`,
+        {
+          headers: getHeaders(),
+        }
+      );
+
+      // Your backend returns BadRequest if no categories exist.
+      if (response.status === 400) {
+        const result = await response.json();
+
+        if (
+          result.message === "No item categories found"
+        ) {
+          setCategories([]);
+          return;
+        }
+      }
+
+      const result = await parseResponse<ItemCategory[]>(
+        response
+      );
+
+      setCategories(result.data ?? []);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to load categories.");
     } finally {
       setLoading(false);
     }
+  }, [API_URL, token]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  // OPEN CREATE MODAL
+  const handleCreate = () => {
+    setEditingCategory(null);
+    setCategoryName("");
+    setShowModal(true);
   };
 
-  const openGoogleMaps = (lat: number, lng: number) => {
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-    window.open(url, '_blank');
+  // OPEN EDIT MODAL
+  const handleEdit = (category: ItemCategory) => {
+    setEditingCategory(category);
+    setCategoryName(category.categoryName);
+    setShowModal(true);
   };
 
-  const getStatusStyle = (status: string | undefined) => {
-    if (!status) return 'bg-gray-100 text-gray-800';
-    switch (status.toLowerCase()) {
-      case 'accepted':
-      case 'success':
-      case 'visited':
-      case 'completed':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'rejected':
-      case 'failed':
-      case 'not-visited':
-        return 'bg-red-100 text-red-800 border-red-200';
-      default:
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+  // CLOSE MODAL
+  const closeModal = () => {
+    if (saving) return;
+
+    setShowModal(false);
+    setEditingCategory(null);
+    setCategoryName("");
+  };
+
+  // CREATE OR EDIT CATEGORY
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const trimmedName = categoryName.trim();
+
+    if (!trimmedName) {
+      toast.error("Category name is required.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const payload = {
+        id: editingCategory?.id ?? 0,
+        categoryName: trimmedName,
+      };
+
+      const response = await fetch(
+        `${API_URL}/createeditItemCategory`,
+        {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const result = await parseResponse<string>(response);
+
+      toast.success(
+        result.message ||
+          (editingCategory
+            ? "Category updated successfully!"
+            : "Category created successfully!")
+      );
+
+      setShowModal(false);
+      setEditingCategory(null);
+      setCategoryName("");
+
+      await fetchCategories();
+    } catch (error: any) {
+      toast.error(error.message || "Failed to save category.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center py-20">
-        <Loader2 className="animate-spin text-blue-600" size={40} />
-      </div>
-    );
-  }
+  // DELETE CATEGORY
+  const handleDelete = async () => {
+    if (!deleteCategory) return;
+
+    setDeleting(true);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/deleteItemCategory/${deleteCategory.id}`,
+        {
+          method: "DELETE",
+          headers: getHeaders(),
+        }
+      );
+
+      const result = await parseResponse<string>(response);
+
+      toast.success(
+        result.message || "Category deleted successfully!"
+      );
+
+      setDeleteCategory(null);
+      await fetchCategories();
+    } catch (error: any) {
+      toast.error(error.message || "Failed to delete category.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const filteredCategories = categories.filter((category) =>
+    category.categoryName
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
 
   return (
     <div className="space-y-8 animate-fadeIn">
-      {/* 1. Upcoming Section */}
-      <section className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
-        <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-          <CheckCircle className="text-green-500" /> Confirmed Upcoming
-        </h2>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {upcomingAppointments.length === 0 ? (
-            <p className="text-gray-400 italic">No upcoming visits found.</p>
-          ) : (
-            upcomingAppointments.map((apt) => (
-              <div 
-                key={apt.appointmentId} 
-                onClick={() => setSelectedApt(apt)}
-                className="p-5 rounded-[2rem] border border-blue-50 bg-blue-50/20 flex gap-4 items-center shadow-sm hover:shadow-md hover:border-blue-200 transition-all cursor-pointer group"
-              >
-                <div className="w-14 h-14 bg-white rounded-2xl overflow-hidden shadow-sm flex-shrink-0">
-                  {apt.profilePictureUrl ? (
-                    <img src={`${API_BASE_URL}${apt.profilePictureUrl}`} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-blue-100 text-blue-600 font-bold uppercase">
-                      {apt.doctorName.charAt(0)}
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="font-bold text-gray-800 group-hover:text-blue-600 transition-colors">{apt.doctorName}</p>
-                  <p className="text-[11px] text-gray-500 font-medium">{new Date(apt.availableDate).toDateString()}</p>
-                </div>
-                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase ${getStatusStyle(apt.status)}`}>
-                  {apt.status}
-                </span>
-              </div>
-            ))
-          )}
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+        <div>
+          <h1 className="text-3xl font-black text-gray-900 tracking-tight">
+            Item Categories
+          </h1>
+          <p className="text-sm text-gray-400 mt-1">
+            Create, edit and manage auction item categories.
+          </p>
         </div>
-      </section>
 
-      {/* 2. History Table */}
+        <button
+          onClick={handleCreate}
+          className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-lg shadow-blue-100"
+        >
+          <Plus size={20} />
+          Add Category
+        </button>
+      </div>
+
+      {/* CATEGORY SUMMARY */}
+      <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-5">
+        <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center">
+          <FolderOpen size={30} />
+        </div>
+
+        <div>
+          <p className="text-xs font-black uppercase tracking-widest text-gray-400">
+            Total Categories
+          </p>
+          <h2 className="text-3xl font-black text-gray-900">
+            {categories.length}
+          </h2>
+        </div>
+      </div>
+
+      {/* CATEGORY LIST */}
       <section className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="p-6 border-b border-gray-50">
-          <h2 className="text-xl font-bold text-gray-900">Booking History</h2>
+        <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">
+              All Categories
+            </h2>
+            <p className="text-xs text-gray-400 mt-1">
+              Manage your auction categories.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search
+                size={17}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="text"
+                placeholder="Search categories..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-11 pr-4 py-3 bg-gray-50 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm w-full"
+              />
+            </div>
+
+            <button
+              onClick={fetchCategories}
+              disabled={loading}
+              title="Refresh categories"
+              className="p-3 bg-gray-50 hover:bg-gray-100 rounded-xl text-gray-600 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={18}
+                className={loading ? "animate-spin" : ""}
+              />
+            </button>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="bg-gray-50/50">
-                <th className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Doctor</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Schedule</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Payment</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Appt. Status</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Visit</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {allAppointments.map((apt) => (
-                <tr 
-                  key={apt.appointmentId} 
-                  onClick={() => setSelectedApt(apt)}
-                  className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
-                >
-                  <td className="px-6 py-5">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl overflow-hidden border border-gray-100">
-                        {apt.profilePictureUrl ? (
-                          <img src={`${API_BASE_URL}${apt.profilePictureUrl}`} className="w-full h-full object-cover" />
-                        ) : <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs font-bold">{apt.doctorName.charAt(0)}</div>}
-                      </div>
-                      <span className="text-sm font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{apt.doctorName}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-5 text-sm">
-                    {new Date(apt.availableDate).toLocaleDateString()}<br/>
-                    <span className="text-[10px] text-gray-400 font-bold">{apt.availableTime}</span>
-                  </td>
-                  <td className="px-6 py-5">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border ${getStatusStyle(apt.transactionStatus)}`}>
-                      {apt.transactionStatus}
-                    </span>
-                  </td>
-                  <td className="px-6 py-5">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border ${getStatusStyle(apt.status)}`}>
-                      {apt.status}
-                    </span>
-                  </td>
-                   <td className="px-6 py-5">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border ${getStatusStyle(apt.visited ? 'visited' : 'not-visited')}`}>
-                      {apt.visited ? 'Visited' : 'Not Visited'}
-                    </span>
-                  </td>
+
+        {loading ? (
+          <div className="flex justify-center py-20">
+            <Loader2
+              size={38}
+              className="animate-spin text-blue-600"
+            />
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+            <FolderOpen size={45} className="mb-4" />
+            <p className="font-bold text-gray-600">
+              No categories found
+            </p>
+            <p className="text-xs mt-1">
+              {search
+                ? "Try another search."
+                : "Create your first category."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="px-6 py-4 text-left text-xs font-black uppercase text-gray-400">
+                    ID
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-black uppercase text-gray-400">
+                    Category Name
+                  </th>
+                  <th className="px-6 py-4 text-right text-xs font-black uppercase text-gray-400">
+                    Actions
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody className="divide-y divide-gray-100">
+                {filteredCategories.map((category) => (
+                  <tr
+                    key={category.id}
+                    className="hover:bg-gray-50 transition-all"
+                  >
+                    <td className="px-6 py-5 text-sm text-gray-500">
+                      #{category.id}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                          <FolderOpen size={20} />
+                        </div>
+                        <span className="font-bold text-gray-800">
+                          {category.categoryName}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-5">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => handleEdit(category)}
+                          className="p-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all"
+                          title="Edit category"
+                        >
+                          <Pencil size={17} />
+                        </button>
+
+                        <button
+                          onClick={() => setDeleteCategory(category)}
+                          className="p-3 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl transition-all"
+                          title="Delete category"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      {/* 3. DETAILED MODAL */}
-      {selectedApt && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl overflow-hidden animate-zoomIn flex flex-col max-h-[95vh]">
-            <div className="p-8 border-b flex justify-between items-center bg-gray-50/30">
-              <div className="flex items-center gap-3">
-                 <div className="bg-blue-600 p-2 rounded-xl text-white shadow-lg shadow-blue-200">
-                    <Info size={20}/>
-                 </div>
-                 <h3 className="text-xl font-black text-gray-900 uppercase tracking-tight">Appointment Detail</h3>
+      {/* CREATE / EDIT MODAL */}
+      {showModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden">
+            <div className="p-6 border-b flex justify-between items-center">
+              <div>
+                <h3 className="text-xl font-black text-gray-900">
+                  {editingCategory ? "Edit Category" : "Add Category"}
+                </h3>
+                <p className="text-xs text-gray-400 mt-1">
+                  {editingCategory
+                    ? "Update category information."
+                    : "Create a new auction item category."}
+                </p>
               </div>
-              <button onClick={() => setSelectedApt(null)} className="p-2 hover:bg-gray-200 rounded-full transition-colors text-gray-500">
-                <XCircle size={28}/>
+
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={saving}
+                className="p-2 hover:bg-gray-100 rounded-full text-gray-500 disabled:opacity-50"
+              >
+                <X size={22} />
               </button>
             </div>
-            
-            <div className="p-8 space-y-6 overflow-y-auto">
-              {/* Doctor Header Info */}
-              <div className="flex items-center gap-6 p-5 bg-blue-50/50 rounded-3xl border border-blue-100">
-                <div className="w-24 h-24 rounded-[1.5rem] overflow-hidden shadow-md bg-white p-1">
-                  {selectedApt.profilePictureUrl ? (
-                    <img src={`${API_BASE_URL}${selectedApt.profilePictureUrl}`} className="w-full h-full object-cover rounded-[1.2rem]" />
-                  ) : <div className="w-full h-full bg-blue-600 flex items-center justify-center text-white font-black text-3xl rounded-[1.2rem]">{selectedApt.doctorName.charAt(0)}</div>}
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-2xl font-black text-gray-900 leading-tight">{selectedApt.doctorName}</h4>
-                  <div className="flex items-center gap-2 mt-2 text-blue-600 bg-white w-fit px-3 py-1 rounded-full border border-blue-100">
-                     <Phone size={14} fill="currentColor" />
-                     <span className="text-sm font-black">{selectedApt.phoneNumber}</span>
-                  </div>
-                </div>
+
+            <form onSubmit={handleSave} className="p-6 space-y-5">
+              <div>
+                <label className="block text-xs font-black uppercase tracking-widest text-gray-400 mb-2">
+                  Category Name
+                </label>
+
+                <input
+                  type="text"
+                  placeholder="Enter category name"
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  maxLength={100}
+                  required
+                  autoFocus
+                  className="w-full px-4 py-4 rounded-2xl border-2 border-gray-100 outline-none focus:border-blue-500 bg-gray-50 focus:bg-white transition-all text-sm font-bold text-gray-700"
+                />
               </div>
 
-              {/* Clinic & Directions */}
-              <div className="p-6 bg-gray-50 rounded-3xl border border-gray-100">
-                  <div className="flex items-start gap-4">
-                     <div className="bg-white p-3 rounded-2xl shadow-sm text-blue-600">
-                        <MapPin size={24} />
-                     </div>
-                     <div className="flex-1">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Clinic Location</p>
-                        <p className="text-sm font-bold text-gray-700 leading-relaxed mb-4">
-                            {selectedApt.clinicAddress}
-                        </p>
-                        <button 
-                           onClick={() => openGoogleMaps(selectedApt.latitude, selectedApt.longitude)}
-                           className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-2xl font-black text-sm hover:bg-blue-700 transition-all shadow-lg shadow-blue-100 active:scale-95"
-                        >
-                           <Navigation size={16} /> Get Directions
-                        </button>
-                     </div>
-                  </div>
-              </div>
+              <div className="flex gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={saving}
+                  className="flex-1 py-3 rounded-xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
 
-              {/* Grid Data */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-5 bg-white border border-gray-100 rounded-3xl shadow-sm">
-                  <p className="text-[10px] font-black text-gray-400 uppercase mb-1">Payment</p>
-                  <p className={`text-sm font-black ${selectedApt.transactionStatus === 'Completed' || selectedApt.transactionStatus === 'Success' ? 'text-green-600' : 'text-orange-600'}`}>
-                    {selectedApt.transactionStatus}
-                  </p>
-                </div>
-                <div className="p-5 bg-white border border-gray-100 rounded-3xl shadow-sm">
-                  <p className="text-[10px] font-black text-gray-400 uppercase mb-1">Visit Status</p>
-                  <p className="text-sm font-black text-gray-700">{selectedApt.visited ? "Patient Visited" : "Not Visited Yet"}</p>
-                </div>
-                <div className="p-5 bg-white border border-gray-100 rounded-3xl shadow-sm">
-                  <p className="text-[10px] font-black text-gray-400 uppercase mb-1">Date</p>
-                  <p className="text-sm font-black text-gray-700">{selectedApt.availableDate}</p>
-                </div>
-                <div className="p-5 bg-white border border-gray-100 rounded-3xl shadow-sm">
-                  <p className="text-[10px] font-black text-gray-400 uppercase mb-1">Time</p>
-                  <p className="text-sm font-black text-gray-700">{selectedApt.availableTime}</p>
-                </div>
-              </div>
+                <button
+                  type="submit"
+                  disabled={saving || !categoryName.trim()}
+                  className="flex-1 flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold disabled:opacity-50"
+                >
+                  {saving ? (
+                    <Loader2 size={18} className="animate-spin" />
+                  ) : (
+                    <CheckCircle size={18} />
+                  )}
 
-              {/* Footer Summary */}
-              <div className="bg-gradient-to-br from-gray-900 to-gray-800 p-6 rounded-[2rem] text-white shadow-xl relative overflow-hidden">
-                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16"></div>
-                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Appointment Registration</p>
-                 <p className="text-xs font-medium text-gray-300 mb-4 tracking-tight">Booked on: {selectedApt.bookingDateTime}</p>
-                 <div className="pt-4 border-t border-white/10 flex justify-between items-center">
-                    <span className="text-xs font-bold text-blue-400 uppercase tracking-widest">Amount Paid</span>
-                    <span className="text-2xl font-black">Rs. 500</span>
-                 </div>
+                  {editingCategory ? "Update" : "Create"}
+                </button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE CONFIRMATION MODAL */}
+      {deleteCategory && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center">
+            <div className="w-16 h-16 mx-auto bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mb-5">
+              <AlertTriangle size={30} />
+            </div>
+
+            <h3 className="text-xl font-black text-gray-900">
+              Delete Category?
+            </h3>
+
+            <p className="text-sm text-gray-500 mt-3">
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-gray-800">
+                {deleteCategory.categoryName}
+              </span>
+              ?
+            </p>
+
+            <p className="text-xs text-red-500 mt-2">
+              This action cannot be undone.
+            </p>
+
+            <div className="flex gap-3 mt-8">
+              <button
+                onClick={() => setDeleteCategory(null)}
+                disabled={deleting}
+                className="flex-1 py-3 rounded-xl border border-gray-200 font-bold text-gray-600 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 flex justify-center items-center gap-2 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-bold disabled:opacity-50"
+              >
+                {deleting ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <Trash2 size={18} />
+                )}
+                Delete
+              </button>
             </div>
           </div>
         </div>

@@ -58,7 +58,7 @@ export default function NotificationCenter({ setUnreadCount }: NotificationCente
       const token = localStorage.getItem("token");
       if (!token) return;
 
-      // Call the backend (POST https://localhost:7060/api/Notification/isRead?notificationId=ID)
+      // Call the backend (POST https://localhost:7095/api/Notification/isRead?notificationId=ID)
       await markNotificationAsRead(id, token);
       
       // Update local state immediately for snappy UI
