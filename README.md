@@ -37,7 +37,7 @@ This project provides APIs for **buyers, sellers, admins, and users**, enabling 
 ### 💬 Chat
 
 * Create chat rooms for auctions.
-* Retrieve chats by room ID (supports real-time communication via SignalR in future enhancement).
+* Retrieve chats according to room  (supports real-time communication via SignalR).
 
 ---
 
